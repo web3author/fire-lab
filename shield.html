@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=5">
+<title>Shield — Insurance &amp; Emergency Fund</title>
+<meta name="description" content="Client-side protection planner: emergency fund sizing, term life cover by need, health cover against medical inflation.">
+<meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Shield">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231baf7a'/%3E%3Cpath d='M32 12 L50 19 v14 c0 11-8 17-18 20 -10-3-18-9-18-20 V19z' fill='none' stroke='%23fff' stroke-width='5' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="lib/kit.css">
+<script src="lib/kit.js"></script>
+<script src="lib/chart.js"></script>
+<style>
+/* ============ Shield only ============
+   Shared tokens and components live in lib/kit.css. */
+.score{display:flex;align-items:center;gap:17px;position:relative}
+.ring{width:98px;height:98px;flex:none;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:9.5;stroke-linecap:round}
+.ring .bg{stroke:var(--hair)}
+.score .num{position:absolute;left:0;width:98px;text-align:center;font-size:29px;font-weight:720;letter-spacing:-.03em;line-height:1;top:50%;transform:translateY(-50%)}
+.score .num .sm{display:block;font-size:10px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin-top:4px}
+.bars{display:flex;flex-direction:column;gap:9px;flex:1;min-width:0}
+.bar .bl{display:flex;align-items:baseline;gap:7px;font-size:12px;margin-bottom:4px}
+.bar .bl .n{font-weight:600;color:var(--ink-2)}
+.bar .bl .w{color:var(--ink-3);font-size:10.5px}
+.bar .bl .p{margin-left:auto;font-weight:680;font-variant-numeric:tabular-nums}
+.bar .tk{height:7px;border-radius:99px;background:var(--hair);overflow:hidden}
+.bar .tk i{display:block;height:100%;border-radius:99px}
+/* stacked need breakdown */
+.brk{display:flex;height:34px;border-radius:10px;overflow:hidden;margin:2px 0 10px;background:var(--plane)}
+.brk i{display:block;height:100%}
+.brklg{display:flex;flex-direction:column;gap:7px}
+.brkrow{display:flex;align-items:center;gap:9px;font-size:12.5px}
+.brkrow .sw2{width:10px;height:10px;border-radius:3px;flex:none}
+.brkrow .v{margin-left:auto;font-weight:640;font-variant-numeric:tabular-nums}
+.brkrow.neg .v{color:var(--crit)}
+/* action list */
+.act{background:var(--surface-1);border:1px solid var(--hair);border-radius:14px;box-shadow:var(--shadow);padding:13px 14px;margin-bottom:10px;display:flex;gap:12px;align-items:flex-start}
+.act .badge{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:15px;flex:none;font-weight:700}
+.act .nm{font-size:14px;font-weight:660;letter-spacing:-.01em}
+.act .nt{font-size:12px;color:var(--ink-3);margin-top:3px;line-height:1.45}
+.act .amt{font-size:12.5px;color:var(--ink-2);margin-top:6px;font-variant-numeric:tabular-nums}
+.act .amt b{color:var(--ink-1);font-weight:660}
+.act.done{opacity:.62}
+.prio{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border-radius:5px;margin-left:7px;vertical-align:1px}
+/* ladder */
+.lad{display:flex;flex-direction:column;gap:7px;margin-top:9px}
+.ladrow{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:11px;background:var(--surface-2);border:1px solid var(--hair);font-size:12.5px}
+.ladrow .b{font-weight:620}
+.ladrow .w{color:var(--ink-3);font-size:11.5px}
+.ladrow .v{margin-left:auto;font-weight:650;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+
+<div class="appbar">
+  <div id="toolSwitch"></div>
+  <div class="spacer"></div>
+  <button class="ghostbtn" id="installBtn" hidden>Install</button>
+  <button class="iconbtn" id="themeBtn" title="Theme" aria-label="Toggle theme">◐</button>
+  <button class="iconbtn" id="resetBtn" title="Reset to defaults" aria-label="Reset">↺</button>
+</div>
+
+<main>
+<!-- ============================ COVER ============================ -->
+<section class="tabpage on" id="pg-cover">
+
+  <div class="linkcard" id="fromFire" hidden>
+    <div class="lh"><span class="tag">FIRE Lab</span> <span id="fromFireTxt">Pulled from your plan</span></div>
+    <div class="chips" id="fromFireChips"></div>
+    <button class="addbtn" type="button" id="pullFire" style="margin-top:10px">Pull these into the fields below</button>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s1-soft);color:var(--s1)">☗</span><h2>You &amp; your household<span class="sub"> · who depends on this</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row two">
+        <label class="f"><span class="lb">Your age</span><input class="inp" type="number" inputmode="numeric" id="sAge" value="35" min="18" max="80"></label>
+        <label class="f"><span class="lb">Dependants</span><input class="inp" type="number" inputmode="numeric" id="sDependants" value="2" min="0" max="10"></label>
+      </div>
+      <div class="row"><span class="lb" style="display:block;font-size:12.5px;color:var(--ink-2);font-weight:560;margin-bottom:5px">Earning members</span>
+        <div class="seg" id="sEarners" data-seg>
+          <button type="button" data-v="1" aria-pressed="true">Just me</button>
+          <button type="button" data-v="2" aria-pressed="false">Two of us</button>
+        </div>
+      </div>
+      <div class="row"><span class="lb" style="display:block;font-size:12.5px;color:var(--ink-2);font-weight:560;margin-bottom:5px">How steady is the income</span>
+        <div class="seg" id="sEmployment" data-seg>
+          <button type="button" data-v="stable" aria-pressed="true">Salaried</button>
+          <button type="button" data-v="volatile" aria-pressed="false">Volatile</button>
+          <button type="button" data-v="self" aria-pressed="false">Self-employed</button>
+        </div>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb">Your annual income</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="sIncome" value="2400000" min="0" step="50000"></span>
+        </label>
+        <label class="f"><span class="lb">Spouse's annual income</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="sSpouseIncome" value="0" min="0" step="50000"></span>
+        </label>
+      </div>
+      <div class="row">
+        <label class="f"><span class="lb">Annual household expenses</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="sHouseholdExp" value="1200000" min="0" step="10000"></span>
+          <span class="hint" id="sExpWords"></span>
+        </label>
+      </div>
+      <div class="divider"></div>
+      <p class="grp-t">Assumptions</p>
+      <div class="row two">
+        <label class="f"><span class="lb">General inflation</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="sInflation" value="6" min="0" max="20" step="0.25"><span class="unit r">%</span></span>
+        </label>
+        <label class="f"><span class="lb">Your portfolio return</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="sPortfolioReturn" value="12" min="0" max="30" step="0.25"><span class="unit r">%</span></span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s3-soft);color:var(--s3)">⛁</span><h2>Emergency fund<span class="sub"> · the months before you sell anything</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row two">
+        <label class="f"><span class="lb">Essential spend / month</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="eEssential" value="75000" min="0" step="1000"></span>
+          <span class="hint">Rent, food, utilities, fees, premiums — what does not stop.</span>
+        </label>
+        <label class="f"><span class="lb">EMIs / month</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="eEmi" value="35000" min="0" step="1000"></span>
+          <span class="hint">Loans do not pause when income does.</span>
+        </label>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb">Set aside already</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="eHave" value="400000" min="0" step="25000"></span>
+        </label>
+        <label class="f"><span class="lb">Adding per month</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="eSetAside" value="25000" min="0" step="5000"></span>
+        </label>
+      </div>
+      <div class="row">
+        <label class="f"><span class="lb">Return where it is parked</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="eYield" value="6.5" min="0" max="15" step="0.25"><span class="unit r">%</span></span>
+          <span class="hint" id="eYieldWords"></span>
+        </label>
+      </div>
+      <p class="hint" id="ePreview"></p>
+    </div>
+  </div>
+
+  <div class="card" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s2-soft);color:var(--s2)">☂</span><h2>Life cover<span class="sub"> · term insurance</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row"><div class="seg" id="lMethod" data-seg>
+        <button type="button" data-v="needs" aria-pressed="true">Work out the need</button>
+        <button type="button" data-v="multiple" aria-pressed="false">Multiple of income</button>
+      </div></div>
+
+      <div data-when="lMethod=multiple">
+        <div class="row">
+          <label class="f"><span class="lb">Cover as a multiple of income</span>
+            <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="lMultiple" value="12" min="1" max="30" step="1"><span class="unit r">×</span></span>
+            <span class="hint">A rule of thumb. The needs method below is the honest version.</span>
+          </label>
+        </div>
+      </div>
+
+      <div data-when="lMethod=needs">
+        <div class="row two">
+          <label class="f"><span class="lb">Expenses that continue</span>
+            <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="lContinue" value="75" min="0" max="100" step="5"><span class="unit r">%</span></span>
+            <span class="hint">Of household spend, after you.</span>
+          </label>
+          <label class="f"><span class="lb">Years of support needed</span>
+            <input class="inp" type="number" inputmode="numeric" id="lSupportYears" value="25" min="0" max="60">
+            <span class="hint">Until the youngest is independent.</span>
+          </label>
+        </div>
+        <div class="row two">
+          <label class="f"><span class="lb">Outstanding loans</span>
+            <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="lLoans" value="4000000" min="0" step="100000"></span>
+          </label>
+          <label class="f"><span class="lb">Years left on them</span>
+            <input class="inp" type="number" inputmode="numeric" id="lLoanYears" value="15" min="0" max="40">
+          </label>
+        </div>
+        <p class="grp-t">Lump sums the family would still need</p>
+        <div class="rowlist" id="lGoalList"></div>
+        <button class="addbtn" type="button" id="addGoal">+ Add a goal</button>
+        <div class="divider"></div>
+      </div>
+
+      <div class="row two">
+        <label class="f"><span class="lb">Investments they would inherit</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="lAssets" value="2500000" min="0" step="100000"></span>
+        </label>
+        <label class="f"><span class="lb">Life cover you hold</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="lExisting" value="5000000" min="0" step="500000"></span>
+        </label>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb">Return on the payout</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="lPayoutReturn" value="8" min="0" max="20" step="0.25"><span class="unit r">%</span></span>
+          <span class="hint">Conservative — they cannot afford a bad decade.</span>
+        </label>
+        <label class="f"><span class="lb">Cover until age</span>
+          <input class="inp" type="number" inputmode="numeric" id="lCoverTill" value="70" min="40" max="85">
+        </label>
+      </div>
+      <label class="sw"><input type="checkbox" id="lSmoker"><span class="track"></span><span class="txt">Smoker / tobacco user</span></label>
+      <p class="hint" id="lPreview"></p>
+    </div>
+  </div>
+
+  <div class="card" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:rgba(208,59,59,.12);color:var(--crit)">✚</span><h2>Health cover<span class="sub"> · against medical inflation</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row two">
+        <label class="f"><span class="lb">Cover you buy yourself</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="hCover" value="1000000" min="0" step="500000"></span>
+        </label>
+        <label class="f"><span class="lb">Age of the eldest insured</span>
+          <input class="inp" type="number" inputmode="numeric" id="hEldest" value="38" min="18" max="90">
+        </label>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb">Adults on the policy</span>
+          <input class="inp" type="number" inputmode="numeric" id="hAdults" value="2" min="1" max="6">
+        </label>
+        <label class="f"><span class="lb">Children</span>
+          <input class="inp" type="number" inputmode="numeric" id="hChildren" value="2" min="0" max="6">
+        </label>
+      </div>
+      <div class="row"><span class="lb" style="display:block;font-size:12.5px;color:var(--ink-2);font-weight:560;margin-bottom:5px">Where you would be treated</span>
+        <div class="seg" id="hTier" data-seg>
+          <button type="button" data-v="1" aria-pressed="true">Metro</button>
+          <button type="button" data-v="2" aria-pressed="false">Tier 2</button>
+          <button type="button" data-v="3" aria-pressed="false">Tier 3</button>
+        </div>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb">Medical inflation</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="hMedInfl" value="12" min="0" max="25" step="0.5"><span class="unit r">%</span></span>
+          <span class="hint">Runs well ahead of general inflation.</span>
+        </label>
+        <label class="f"><span class="lb">Project to age</span>
+          <input class="inp" type="number" inputmode="numeric" id="hRetireAge" value="60" min="30" max="90">
+        </label>
+      </div>
+      <div class="divider"></div>
+      <div class="row">
+        <label class="f"><span class="lb">Employer's cover</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="hCorporate" value="500000" min="0" step="100000"></span>
+        </label>
+      </div>
+      <label class="sw"><input type="checkbox" id="hCountCorp"><span class="track"></span><span class="txt">Count it towards my cover</span></label>
+      <p class="hint">It ends the day the job does — which for an FI plan is the point. Counting it makes today's number look better and retirement look worse.</p>
+      <p class="hint" id="hPreview"></p>
+    </div>
+  </div>
+
+  <div class="note">
+    Premium figures throughout are indicative — modelled from typical Indian term and
+    family-floater pricing, not quotes. They are here to size a decision, not to buy on.
+    Everything runs in your browser; nothing is sent anywhere.
+  </div>
+</section>
+
+<!-- ============================ RESULTS ============================ -->
+<section class="tabpage" id="pg-results">
+  <div class="hero" id="hero"></div>
+  <div class="tiles three" id="tiles"></div>
+
+  <div class="chartcard">
+    <h3>How much life cover you actually need</h3>
+    <p class="why">The need falls as loans amortise, goals get paid, and your own corpus grows. A single policy held to 70 is over-insured at the end and under-insured now.</p>
+    <div class="legend" id="lg-life"></div>
+    <div class="chartwrap"><svg class="plot" id="c-life"></svg><div class="tip" id="t-life"></div></div>
+    <button class="tblbtn" data-tbl="tb-life" type="button">Show numbers</button>
+    <div class="minitbl" id="tb-life"></div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s2-soft);color:var(--s2)">≡</span><h2>What makes up that number<span class="sub"> · today</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="brk" id="brkBar"></div>
+      <div class="brklg" id="brkLegend"></div>
+    </div>
+  </div>
+
+  <div class="chartcard">
+    <h3>Your health cover against medical inflation</h3>
+    <p class="why">Cover is a fixed rupee number. The bills are not. The gap is the year your policy stops being enough.</p>
+    <div class="legend" id="lg-health"></div>
+    <div class="chartwrap"><svg class="plot" id="c-health"></svg><div class="tip" id="t-health"></div></div>
+    <button class="tblbtn" data-tbl="tb-health" type="button">Show numbers</button>
+    <div class="minitbl" id="tb-health"></div>
+  </div>
+
+  <div class="chartcard">
+    <h3>Filling the emergency fund</h3>
+    <p class="why">Where the fund gets to at what you are putting away each month.</p>
+    <div class="legend" id="lg-eme"></div>
+    <div class="chartwrap"><svg class="plot" id="c-eme"></svg><div class="tip" id="t-eme"></div></div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s3-soft);color:var(--s3)">☰</span><h2>Where to keep it<span class="sub"> · by how fast you need it</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="lad" id="ladder"></div>
+      <p class="hint" id="dragNote"></p>
+    </div>
+  </div>
+
+  <div class="chartcard">
+    <h3>What holding cash costs you</h3>
+    <p class="why">An emergency fund is insurance, and this is its premium: the purchasing power it gives up sitting still.</p>
+    <div class="legend" id="lg-drag"></div>
+    <div class="chartwrap"><svg class="plot" id="c-drag"></svg><div class="tip" id="t-drag"></div></div>
+  </div>
+</section>
+
+<!-- ============================ ACTIONS ============================ -->
+<section class="tabpage" id="pg-actions">
+  <div class="note" id="actIntro"></div>
+  <div id="actList"></div>
+  <a class="xlink" href="./index.html" style="margin-bottom:12px">
+    <span class="ic" style="background:var(--s1)"><svg viewBox="0 0 64 64"><path d="M12 48 L26 30 L38 38 L52 14" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <span class="tx"><span class="a">Back to the projection</span><span class="b" id="backNote">Premiums are an expense — fold them into your FI number.</span></span>
+    <span class="go">›</span>
+  </a>
+</section>
+</main>
+
+<nav class="tabbar" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="cover"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.5-3 7.2-7 8.5C8 19.2 5 16.5 5 12V6z"/></svg>Cover</button>
+  <button role="tab" aria-selected="false" data-tab="results"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-5 3 3 5-7"/></svg>Results</button>
+  <button role="tab" aria-selected="false" data-tab="actions"><svg viewBox="0 0 24 24"><path d="M4 7h10M4 12h16M4 17h7"/><path d="M17 6l2 2 3-3.5"/></svg>Actions</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<!-- ==========================================================================
+     Shield — client-side protection planner. No network. No dependencies.
+     Shared kit: lib/kit.css, lib/kit.js, lib/chart.js
+     ========================================================================== -->
+<script>
+/* ============================================================
+   Shield — protection engine (pure, no DOM)
+
+   Three questions, each with its own model:
+     emergency()  how many months, where to hold them, what that costs
+     life()       needs-based cover, and how the need decays with age
+     health()     cover against a medical-inflation curve, not a flat number
+   ============================================================ */
+(function (root) {
+  'use strict';
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function roundTo(v, step) { return Math.round(v / step) * step; }
+  function roundUpTo(v, step) { return Math.ceil(v / step) * step; }
+
+  /* Present value of a level real annuity of A for n years. */
+  function annuityPV(A, r, n) {
+    if (n <= 0 || A <= 0) return 0;
+    if (Math.abs(r) < 1e-9) return A * n;
+    return A * (1 - Math.pow(1 + r, -n)) / r;
+  }
+
+  /* ---- indicative premiums ------------------------------------------------
+     Modelled from typical Indian pricing so the tool can say "roughly what?".
+     Deliberately coarse; labelled as indicative everywhere it surfaces.
+  ------------------------------------------------------------------------- */
+  var TERM = [[25, 9000], [30, 11000], [35, 15000], [40, 22000], [45, 34000], [50, 52000], [55, 80000], [60, 125000]];
+
+  function interp(table, x) {
+    if (x <= table[0][0]) return table[0][1];
+    if (x >= table[table.length - 1][0]) return table[table.length - 1][1];
+    for (var i = 1; i < table.length; i++) {
+      if (x <= table[i][0]) {
+        var a = table[i - 1], b = table[i];
+        return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
+      }
+    }
+    return table[table.length - 1][1];
+  }
+
+  /* ₹/year for `cover`, entry age `age`, running to age `till`. */
+  function termPremium(age, cover, till, smoker) {
+    if (!(cover > 0)) return 0;
+    var perCr = interp(TERM, age) * Math.pow(1.02, (till || 70) - 70);
+    if (smoker) perCr *= 1.5;
+    return perCr * (cover / 1e7);
+  }
+
+  /* ₹/year for a family floater. Premiums scale sub-linearly with sum insured. */
+  function healthPremium(age, cover, members, tier) {
+    if (!(cover > 0)) return 0;
+    var k = age >= 60 ? 16000 : age >= 50 ? 9500 : age >= 40 ? 6200 : 4200;
+    var tf = tier === 1 ? 1 : tier === 2 ? 0.85 : 0.72;
+    var mf = 1 + Math.max(0, members - 2) * 0.28;
+    return k * Math.pow(Math.max(1, cover / 1e5), 0.55) * tf * mf;
+  }
+
+  /* ---- emergency fund --------------------------------------------------- */
+  function emergency(p) {
+    var burn = Math.max(0, p.monthlyEssential) + Math.max(0, p.monthlyEmi);
+
+    /* Months are argued for, not asserted — the UI shows this stack. */
+    var reasons = [];
+    var base = p.employment === 'self' ? 9 : p.employment === 'volatile' ? 6 : 4;
+    reasons.push({
+      label: p.employment === 'self' ? 'Self-employed or variable income'
+           : p.employment === 'volatile' ? 'Salaried in a volatile sector' : 'Salaried, stable',
+      months: base
+    });
+    var m = base;
+    if (p.earners <= 1) { m += 2; reasons.push({ label: 'Single income in the household', months: 2 }); }
+    var dep = p.dependants >= 3 ? 2 : p.dependants >= 1 ? 1 : 0;
+    if (dep) { m += dep; reasons.push({ label: p.dependants + ' dependant' + (p.dependants > 1 ? 's' : ''), months: dep }); }
+    var emiShare = burn > 0 ? p.monthlyEmi / burn : 0;
+    if (emiShare > 0.3) { m += 2; reasons.push({ label: 'EMIs are ' + Math.round(emiShare * 100) + '% of the monthly burn', months: 2 }); }
+    m = clamp(Math.round(m), 3, 18);
+
+    var target = m * burn;
+    var gap = Math.max(0, target - p.haveNow);
+    var runway = burn > 0 ? p.haveNow / burn : 0;
+
+    /* Months to close the gap, compounding what is already parked. */
+    var monthsToFill = 0;
+    if (gap > 0) {
+      monthsToFill = null;
+      if (p.monthlySetAside > 0) {
+        var bal = p.haveNow, rm = Math.pow(1 + p.parkYield, 1 / 12) - 1, k = 0;
+        while (bal < target && k < 600) { bal = bal * (1 + rm) + p.monthlySetAside; k++; }
+        if (k < 600) monthsToFill = k;
+      }
+    }
+
+    /* Ladder by how fast you can actually reach the money. */
+    var m1 = Math.min(1, m), m2 = Math.min(2, Math.max(0, m - m1)), m3 = Math.max(0, m - m1 - m2);
+    var ladder = [
+      { bucket: 'Savings account', why: 'same minute', months: m1, amount: m1 * burn, yield: 0.03 },
+      { bucket: 'Sweep-in FD', why: 'same day', months: m2, amount: m2 * burn, yield: 0.065 },
+      { bucket: 'Liquid fund', why: 'next working day', months: m3, amount: m3 * burn, yield: 0.068 }
+    ].filter(function (b) { return b.months > 0; });
+
+    /* The standing cost of holding safety. */
+    var drag = target * Math.max(0, p.inflation - p.parkYield);
+    var erosion = [];
+    for (var t = 0; t <= 10; t++) {
+      erosion.push({
+        t: t,
+        nominal: target * Math.pow(1 + p.parkYield, t),
+        real: target * Math.pow((1 + p.parkYield) / (1 + p.inflation), t)
+      });
+    }
+
+    /* Fill path, flat once it is full. */
+    var path = [], b2 = p.haveNow, rm2 = Math.pow(1 + p.parkYield, 1 / 12) - 1;
+    for (var k2 = 0; k2 <= 60; k2++) {
+      path.push(Math.min(b2, Math.max(target, b2)));
+      b2 = b2 < target ? Math.min(target, b2 * (1 + rm2) + p.monthlySetAside) : b2;
+    }
+
+    return {
+      burn: burn, months: m, reasons: reasons, target: target, gap: gap, runway: runway,
+      monthsToFill: monthsToFill, ladder: ladder, drag: drag, erosion: erosion, path: path,
+      covered: target > 0 ? Math.min(1, p.haveNow / target) : 1
+    };
+  }
+
+  /* ---- life cover --------------------------------------------------------
+     What the family needs, t years from now, in today's rupees:
+       PV of the expense shortfall they must fund
+     + lump-sum goals still ahead, discounted
+     + loans still outstanding
+     - the corpus they would inherit, grown
+  ------------------------------------------------------------------------- */
+  function lifeParts(p, t) {
+    var real = (1 + p.payoutReturn) / (1 + p.inflation) - 1;
+    var yrs = Math.max(0, p.supportYears - t);
+    var shortfall = Math.max(0, p.householdExpenses * p.continuePct - p.spouseIncome);
+    var income = annuityPV(shortfall, real, yrs);
+
+    var goals = 0;
+    (p.goals || []).forEach(function (g) {
+      if (!(g.amount > 0)) return;
+      var n = g.years - t;
+      if (n > 0) goals += g.amount / Math.pow(1 + real, n);
+      else if (n === 0) goals += g.amount;
+    });
+
+    var loans = p.loans > 0 && p.loanYears > 0 ? p.loans * Math.max(0, 1 - t / p.loanYears) : (t === 0 ? p.loans : 0);
+    var assets = p.existingAssets * Math.pow((1 + p.assetGrowth) / (1 + p.inflation), t);
+
+    return { income: income, goals: goals, loans: loans, assets: assets, need: Math.max(0, income + goals + loans - assets) };
+  }
+
+  function life(p) {
+    var parts = lifeParts(p, 0);
+    var byMultiple = Math.max(0, p.annualIncome * p.incomeMultiple + p.loans - p.existingAssets);
+    var need = p.method === 'multiple' ? byMultiple : parts.need;
+    var rec = roundUpTo(need, 2500000);
+    var gap = Math.max(0, rec - p.existingCover);
+
+    /* The need curve — the argument for laddering rather than one big policy. */
+    var span = Math.max(1, (p.coverTill || 70) - p.currentAge);
+    var curve = [], surplusAt = null;
+    for (var t = 0; t <= span; t++) {
+      var n = p.method === 'multiple' ? Math.max(0, byMultiple * Math.max(0, 1 - t / span)) : lifeParts(p, t).need;
+      curve.push({ age: p.currentAge + t, need: n });
+      if (surplusAt === null && n <= p.existingCover) surplusAt = p.currentAge + t;
+    }
+
+    return {
+      need: need, rec: rec, gap: gap, parts: parts, byMultiple: byMultiple,
+      curve: curve, surplusAt: surplusAt,
+      covered: rec > 0 ? Math.min(1, p.existingCover / rec) : 1,
+      premium: termPremium(p.currentAge, rec, p.coverTill, p.smoker),
+      gapPremium: termPremium(p.currentAge, gap, p.coverTill, p.smoker)
+    };
+  }
+
+  /* ---- health cover ----------------------------------------------------- */
+  function health(p) {
+    var base = p.tier === 1 ? 1000000 : p.tier === 2 ? 700000 : 500000;   /* two adults */
+    var need = base + Math.max(0, p.adults - 2) * base * 0.5 + p.children * base * 0.3;
+    if (p.eldestAge >= 60) need *= 1.6; else if (p.eldestAge >= 50) need *= 1.3;
+    need = Math.max(500000, roundTo(need, 500000));
+
+    var own = p.cover + (p.countCorporate ? p.corporateCover : 0);
+    var gap = Math.max(0, need - own);
+    var members = p.adults + p.children;
+
+    var span = Math.max(10, (p.projectToAge || 60) - p.eldestAge);
+    var series = [], inadequateAt = null;
+    for (var t = 0; t <= span; t++) {
+      var n = need * Math.pow(1 + p.medInfl, t);
+      series.push({ t: t, age: p.eldestAge + t, need: n, cover: p.cover, own: own, realCover: p.cover / Math.pow(1 + p.medInfl, t) });
+      if (inadequateAt === null && n > own) inadequateAt = p.eldestAge + t;
+    }
+    var needLater = need * Math.pow(1 + p.medInfl, span);
+
+    /* Base + super top-up is materially cheaper than one large policy. */
+    var deductible = clamp(roundTo(need * 0.25, 500000), 500000, 1000000);
+    var topup = Math.max(0, need - deductible);
+    var premSplit = healthPremium(p.eldestAge, deductible, members, p.tier) +
+                    healthPremium(p.eldestAge, topup, members, p.tier) * 0.28;
+    var premSingle = healthPremium(p.eldestAge, need, members, p.tier);
+    var premGap = healthPremium(p.eldestAge, gap, members, p.tier) * 0.4;
+
+    var realR = (1 + p.portfolioReturn) / (1 + p.inflation) - 1;
+
+    return {
+      need: need, own: own, gap: gap, series: series, needLater: needLater, span: span,
+      inadequateAt: inadequateAt, realCoverLater: p.cover / Math.pow(1 + p.medInfl, span),
+      deductible: deductible, topup: topup, premSplit: premSplit, premSingle: premSingle, premGap: premGap,
+      setAsideToday: needLater / Math.pow(1 + p.portfolioReturn, span),
+      realR: realR,
+      covered: need > 0 ? Math.min(1, own / need) : 1
+    };
+  }
+
+  /* ---- critical illness & disability ------------------------------------ */
+  function other(p) {
+    var ci = roundTo(p.annualIncome * (p.earners <= 1 ? 5 : 3), 500000);
+    var pa = roundTo(p.annualIncome * 10, 500000);
+    return {
+      ci: ci, pa: pa,
+      ciPremium: ci / 1e6 * (p.currentAge >= 45 ? 6500 : p.currentAge >= 35 ? 3800 : 2600),
+      paPremium: pa / 1e6 * 1100
+    };
+  }
+
+  /* ---- readiness --------------------------------------------------------
+     A weighted average of three coverage ratios. Weights are shown in the UI
+     so the number can be argued with rather than trusted.
+  ------------------------------------------------------------------------- */
+  function score(e, l, h) {
+    var parts = [
+      { key: 'emergency', label: 'Emergency fund', weight: 0.30, pct: e.covered },
+      { key: 'life', label: 'Life cover', weight: 0.40, pct: l.covered },
+      { key: 'health', label: 'Health cover', weight: 0.30, pct: h.covered }
+    ];
+    var s = 0;
+    parts.forEach(function (x) { s += x.weight * x.pct; });
+    return { value: Math.round(s * 100), parts: parts };
+  }
+
+  root.SHIELD = {
+    emergency: emergency, life: life, lifeParts: lifeParts, health: health, other: other, score: score,
+    termPremium: termPremium, healthPremium: healthPremium, annuityPV: annuityPV
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script>
+(function () {
+'use strict';
+var Kit = window.Kit, Viz = window.Viz, S = window.SHIELD;
+var Store = Kit.Store, KEY = 'firelab.shield.v1';
+var drawChart = Viz.drawChart, legend = Viz.legend;
+var fmtShort = Kit.fmtShort, fmtFull = Kit.fmtFull, pct = Kit.pct, words = Kit.words, css = Kit.css, toast = Kit.toast;
+var $ = Kit.$, $$ = Kit.$$;
+
+var DEFAULTS = { goals: [{ amount: 4000000, years: 12 }] };
+var state = { goals: [] };
+var LAST = null;
+
+/* ---------------- dynamic goal list ---------------- */
+function buildGoals() {
+  var host = $('#lGoalList'), arr = state.goals;
+  host.innerHTML = '';
+  arr.forEach(function (item, idx) {
+    var d = document.createElement('div'); d.className = 'rowitem';
+    d.innerHTML =
+      '<span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" data-k="amount" placeholder="Amount"></span>' +
+      '<span class="wrap"><input class="inp sfx" type="number" inputmode="numeric" data-k="years" placeholder="Years"><span class="unit r">yr</span></span>' +
+      '<button class="del" type="button" title="Remove">×</button>';
+    d.querySelector('[data-k="amount"]').value = item.amount;
+    d.querySelector('[data-k="years"]').value = item.years;
+    $$('input', d).forEach(function (inp) {
+      inp.addEventListener('input', function () { item[inp.dataset.k] = +inp.value || 0; recompute(); });
+    });
+    d.querySelector('.del').addEventListener('click', function () { arr.splice(idx, 1); buildGoals(); recompute(); });
+    host.appendChild(d);
+  });
+  if (!arr.length) host.innerHTML = '<p class="hint" style="margin:0">None added.</p>';
+}
+
+/* ---------------- read UI ---------------- */
+function readUI() {
+  var s = { seg: {}, chk: {} };
+  $$('.inp[id]').forEach(function (e) { s[e.id] = +e.value || 0; });
+  $$('[data-seg]').forEach(function (g) {
+    var on = $('[aria-pressed="true"]', g);
+    s.seg[g.id] = on ? on.dataset.v : g.querySelector('button').dataset.v;
+  });
+  $$('.sw input[type=checkbox]').forEach(function (c) { s.chk[c.id] = c.checked; });
+  s.goals = state.goals;
+  return s;
+}
+
+function toParams(s) {
+  var infl = s.sInflation / 100, port = s.sPortfolioReturn / 100;
+  return {
+    emergency: {
+      monthlyEssential: s.eEssential, monthlyEmi: s.eEmi,
+      employment: s.seg.sEmployment, earners: +s.seg.sEarners, dependants: s.sDependants,
+      haveNow: s.eHave, monthlySetAside: s.eSetAside,
+      parkYield: s.eYield / 100, inflation: infl
+    },
+    life: {
+      method: s.seg.lMethod, currentAge: s.sAge,
+      annualIncome: s.sIncome, incomeMultiple: s.lMultiple,
+      householdExpenses: s.sHouseholdExp, continuePct: s.lContinue / 100,
+      spouseIncome: s.sSpouseIncome, supportYears: s.lSupportYears,
+      loans: s.lLoans, loanYears: s.lLoanYears,
+      goals: s.goals.map(function (g) { return { amount: g.amount, years: g.years }; }),
+      existingAssets: s.lAssets, existingCover: s.lExisting,
+      payoutReturn: s.lPayoutReturn / 100, inflation: infl, assetGrowth: port,
+      coverTill: s.lCoverTill, smoker: !!s.chk.lSmoker
+    },
+    health: {
+      cover: s.hCover, adults: s.hAdults, children: s.hChildren, eldestAge: s.hEldest,
+      tier: +s.seg.hTier, medInfl: s.hMedInfl / 100, projectToAge: s.hRetireAge,
+      corporateCover: s.hCorporate, countCorporate: !!s.chk.hCountCorp,
+      portfolioReturn: port, inflation: infl
+    },
+    other: { annualIncome: s.sIncome, earners: +s.seg.sEarners, currentAge: s.sAge }
+  };
+}
+
+function applyConditionals(s) {
+  $$('[data-when]').forEach(function (e) {
+    var p = e.dataset.when.split('='), k = p[0], v = p[1], on;
+    if (s.seg[k] !== undefined) on = s.seg[k] === v;
+    else if (s.chk[k] !== undefined) on = s.chk[k] === (v === '1');
+    else on = true;
+    e.style.display = on ? '' : 'none';
+  });
+}
+
+/* ---------------- persistence ---------------- */
+function save() {
+  var d = { v: 1, fields: {}, seg: {}, chk: {}, goals: state.goals };
+  $$('.inp[id]').forEach(function (e) { d.fields[e.id] = e.value; });
+  $$('[data-seg]').forEach(function (g) { var on = $('[aria-pressed="true"]', g); d.seg[g.id] = on ? on.dataset.v : null; });
+  $$('.sw input[type=checkbox]').forEach(function (c) { d.chk[c.id] = c.checked; });
+  Store.set(KEY, JSON.stringify(d));
+}
+function load() {
+  state.goals = DEFAULTS.goals.map(function (g) { return { amount: g.amount, years: g.years }; });
+  var raw = Store.get(KEY);
+  if (!raw) return false;
+  try {
+    var d = JSON.parse(raw);
+    Object.keys(d.fields || {}).forEach(function (k) { var e = $('#' + k); if (e) e.value = d.fields[k]; });
+    Object.keys(d.seg || {}).forEach(function (k) {
+      var g = $('#' + k); if (!g || !d.seg[k]) return;
+      $$('button', g).forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === d.seg[k]); });
+    });
+    Object.keys(d.chk || {}).forEach(function (k) { var e = $('#' + k); if (e) e.checked = !!d.chk[k]; });
+    if (d.goals) state.goals = d.goals;
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ---------------- handoff with FIRE Lab --------------------------------
+   Read what the projection already knows so nothing gets typed twice;
+   publish back the premiums, which are an expense the projection should carry.
+------------------------------------------------------------------------ */
+function renderFromFire() {
+  var p = Kit.profile.get(), host = $('#fromFire');
+  if (!p || p.currentAge == null) { host.hidden = true; return null; }
+  host.hidden = false;
+  var chips = [];
+  if (p.currentAge) chips.push(['Age', p.currentAge]);
+  if (p.annualExpenses) chips.push(['Annual spend', fmtShort(p.annualExpenses)]);
+  if (p.corpusNow) chips.push(['Corpus today', fmtShort(p.corpusNow)]);
+  if (p.fiAge) chips.push(['FI at', 'age ' + p.fiAge]);
+  if (p.inflation) chips.push(['Inflation', p.inflation + '%']);
+  $('#fromFireChips').innerHTML = chips.map(function (c) {
+    return '<span class="chip"><span class="k">' + c[0] + '</span><span class="v">' + c[1] + '</span></span>';
+  }).join('');
+  return p;
+}
+
+function pullFromFire(silent) {
+  var p = Kit.profile.get();
+  if (!p || p.currentAge == null) return false;
+  function set(id, v) { var e = $('#' + id); if (e && v != null && isFinite(v) && v > 0) e.value = v; }
+  set('sAge', p.currentAge);
+  set('sHouseholdExp', p.annualExpenses);
+  /* Essential spend is a subset of total spend — the discretionary part stops. */
+  if (p.annualExpenses) set('eEssential', Math.round(p.annualExpenses * 0.75 / 12 / 1000) * 1000);
+  set('lAssets', p.corpusNow);
+  set('sInflation', p.inflation);
+  set('sPortfolioReturn', p.returnAccum);
+  if (p.fiAge) set('hRetireAge', p.fiAge);
+  if (p.currentAge) set('hEldest', p.currentAge + 3);
+  if (!silent) toast('Pulled from FIRE Lab');
+  return true;
+}
+
+function publish(r) {
+  Kit.profile.patch('shield', {
+    annualPremiums: Math.round(r.l.premium + r.h.premSplit + r.o.ciPremium + r.o.paPremium),
+    emergencyTarget: Math.round(r.e.target),
+    emergencyMonths: r.e.months,
+    lifeCoverNeed: Math.round(r.l.rec),
+    healthCoverNeed: Math.round(r.h.need),
+    protectionScore: r.score.value
+  });
+}
+
+/* ---------------- hints on the input page ---------------- */
+function hints(s, p, r) {
+  $('#sExpWords').textContent = '≈ ' + words(s.sHouseholdExp) + ' a year, or ' + fmtShort(s.sHouseholdExp / 12) + ' a month.';
+
+  var e = r.e;
+  $('#ePreview').innerHTML = 'You burn <b>' + fmtShort(e.burn) + '</b> a month, so ' + e.months +
+    ' months is <b>' + fmtShort(e.target) + '</b>. Today you are covered for <b>' + e.runway.toFixed(1) +
+    ' months</b>' + (e.gap > 0
+      ? ' — short by ' + fmtShort(e.gap) + (e.monthsToFill ? ', about ' + e.monthsToFill + ' months away at what you are adding.' : '. Nothing is going in.')
+      : ' — fully funded.');
+
+  var real = (1 + p.emergency.parkYield) / (1 + p.emergency.inflation) - 1;
+  $('#eYieldWords').innerHTML = real < 0
+    ? 'That is <b>' + pct(real) + '</b> after inflation — the fund shrinks in real terms while it sits there.'
+    : 'That is ' + pct(real) + ' after inflation.';
+
+  var l = r.l;
+  $('#lPreview').innerHTML = 'On these numbers you need about <b>' + fmtShort(l.rec) + '</b>. You hold ' +
+    fmtShort(s.lExisting) + (l.gap > 0
+      ? ' — a gap of <b>' + fmtShort(l.gap) + '</b>, roughly ' + fmtShort(l.gapPremium) + '/year more in premium.'
+      : ' — no gap.');
+
+  var h = r.h;
+  $('#hPreview').innerHTML = 'A ' + (s.hAdults + s.hChildren) + '-person floater in this tier wants about <b>' +
+    fmtShort(h.need) + '</b> today. At ' + pct(p.health.medInfl, 0) + ' medical inflation the same care costs <b>' +
+    fmtShort(h.needLater) + '</b> by age ' + s.hRetireAge + '.';
+}
+
+/* ---------------- results ---------------- */
+function renderResults(s, p, r) {
+  var C1 = css('--s1'), C2 = css('--s2'), C3 = css('--s3'), CRIT = css('--crit'), INK3 = css('--ink-3');
+  var e = r.e, l = r.l, h = r.h, sc = r.score;
+
+  /* hero — the readiness ring */
+  var tone = sc.value >= 80 ? C3 : sc.value >= 50 ? css('--warn') : CRIT;
+  var circ = 2 * Math.PI * 42;
+  var hero = $('#hero');
+  hero.className = 'hero ' + (sc.value >= 80 ? 'ok' : sc.value >= 50 ? '' : 'miss');
+  hero.innerHTML =
+    '<div class="kicker">Protection readiness</div>' +
+    '<div class="score" style="margin-top:11px">' +
+      '<svg class="ring" viewBox="0 0 98 98">' +
+        '<circle class="bg" cx="49" cy="49" r="42"></circle>' +
+        '<circle cx="49" cy="49" r="42" stroke="' + tone + '" stroke-dasharray="' + circ + '" stroke-dashoffset="' + (circ * (1 - sc.value / 100)) + '"></circle>' +
+      '</svg>' +
+      '<div class="num" style="color:' + tone + '">' + sc.value + '<span class="sm">out of 100</span></div>' +
+      '<div class="bars">' +
+        sc.parts.map(function (x) {
+          var c = x.pct >= 0.999 ? C3 : x.pct >= 0.6 ? css('--warn') : CRIT;
+          return '<div class="bar">' +
+            '<div class="bl"><span class="n">' + x.label + '</span><span class="w">' + Math.round(x.weight * 100) + '% weight</span>' +
+            '<span class="p" style="color:' + c + '">' + Math.round(x.pct * 100) + '%</span></div>' +
+            '<div class="tk"><i style="width:' + Math.max(2, x.pct * 100) + '%;background:' + c + '"></i></div>' +
+          '</div>';
+        }).join('') +
+      '</div>' +
+    '</div>';
+
+  /* tiles */
+  var tiles = [
+    { t: 'Emergency shortfall', v: e.gap > 0 ? fmtShort(e.gap) : 'Funded',
+      d: e.gap > 0 ? e.months + ' months = ' + fmtShort(e.target) : e.runway.toFixed(1) + ' months of burn' },
+    { t: 'Life cover gap', v: l.gap > 0 ? fmtShort(l.gap) : 'Covered',
+      d: l.gap > 0 ? '≈ ' + fmtShort(l.gapPremium) + '/yr more' : 'Need ' + fmtShort(l.rec) },
+    { t: 'Health cover gap', v: h.gap > 0 ? fmtShort(h.gap) : 'Covered',
+      d: h.gap > 0 ? 'Need ' + fmtShort(h.need) + ' today' : (h.inadequateAt ? 'Thin from age ' + h.inadequateAt : 'Adequate') }
+  ];
+  $('#tiles').innerHTML = tiles.map(function (x) {
+    return '<div class="tile"><div class="t">' + x.t + '</div><div class="v">' + x.v + '</div><div class="d">' + x.d + '</div></div>';
+  }).join('');
+
+  /* ---- life cover need by age ---- */
+  var lc = l.curve;
+  var lSeries = [
+    { name: 'Cover you need', color: C2, type: 'area', opacity: .16, values: lc.map(function (x) { return x.need; }), endLabel: true },
+    { name: 'Cover you hold', color: C1, type: 'line', dash: true, values: lc.map(function () { return s.lExisting; }) }
+  ];
+  legend($('#lg-life'), lSeries);
+  drawChart($('#c-life'), {
+    x: lc, series: lSeries, height: 250,
+    xLabel: function (i) { return lc[i].age; },
+    xTip: function (i) { return 'age ' + lc[i].age; },
+    tip: $('#t-life'),
+    markers: l.surplusAt != null ? [{ i: l.surplusAt - s.sAge, label: 'covered from ' + l.surplusAt, color: C3 }] : []
+  });
+  miniTable('tb-life', ['Age', 'Need', 'Hold', 'Gap'], lc.filter(function (x, i) { return i % 2 === 0; }).map(function (x) {
+    return [x.age, fmtShort(x.need), fmtShort(s.lExisting), fmtShort(Math.max(0, x.need - s.lExisting))];
+  }));
+
+  /* ---- what makes up the number ---- */
+  var pr = l.parts;
+  var pos = [
+    { l: 'Income the family loses', v: pr.income, c: C2 },
+    { l: 'Goals still to fund', v: pr.goals, c: C1 },
+    { l: 'Loans to clear', v: pr.loans, c: css('--warn') }
+  ].filter(function (x) { return x.v > 0; });
+  var totalPos = pos.reduce(function (a, x) { return a + x.v; }, 0) || 1;
+  $('#brkBar').innerHTML = pos.map(function (x) {
+    return '<i style="width:' + (x.v / totalPos * 100) + '%;background:' + x.c + '"></i>';
+  }).join('');
+  $('#brkLegend').innerHTML =
+    pos.map(function (x) {
+      return '<div class="brkrow"><span class="sw2" style="background:' + x.c + '"></span>' + x.l + '<span class="v">' + fmtShort(x.v) + '</span></div>';
+    }).join('') +
+    (pr.assets > 0 ? '<div class="brkrow neg"><span class="sw2" style="background:var(--axis)"></span>Less what they inherit<span class="v">− ' + fmtShort(pr.assets) + '</span></div>' : '') +
+    '<div class="brkrow" style="border-top:1px solid var(--hair);padding-top:8px;margin-top:2px"><b>Cover needed</b><span class="v">' + fmtShort(l.need) + '</span></div>' +
+    '<div class="brkrow"><span style="color:var(--ink-3)">Rounded up to</span><span class="v">' + fmtShort(l.rec) + '</span></div>' +
+    (s.seg.lMethod === 'needs'
+      ? '<p class="hint" style="margin-top:6px">The ' + s.lMultiple + '× income rule would say ' + fmtShort(l.byMultiple) + '.</p>'
+      : '<p class="hint" style="margin-top:6px">Working out the need gives ' + fmtShort(S.life(Object.assign({}, p.life, { method: 'needs' })).need) + ' instead.</p>');
+
+  /* ---- health: need vs cover ---- */
+  var hs = h.series;
+  var hSeries = [
+    { name: 'What the care costs', color: CRIT, type: 'area', opacity: .14, values: hs.map(function (x) { return x.need; }), endLabel: true },
+    { name: 'Cover you hold', color: C1, type: 'line', values: hs.map(function (x) { return x.own; }) }
+  ];
+  legend($('#lg-health'), hSeries);
+  drawChart($('#c-health'), {
+    x: hs, series: hSeries, height: 250,
+    xLabel: function (i) { return hs[i].age; },
+    xTip: function (i) { return 'age ' + hs[i].age; },
+    tip: $('#t-health'),
+    /* No marker when the cover is already short today — the gap is the whole chart. */
+    markers: h.inadequateAt != null && h.inadequateAt > s.hEldest
+      ? [{ i: h.inadequateAt - s.hEldest, label: 'thin from ' + h.inadequateAt, color: CRIT }] : []
+  });
+  miniTable('tb-health', ['Age', 'Care costs', 'Your cover', "Cover in today's ₹"], hs.filter(function (x, i) { return i % 2 === 0; }).map(function (x) {
+    return [x.age, fmtShort(x.need), fmtShort(x.own), fmtShort(x.realCover)];
+  }));
+
+  /* ---- emergency fill path ---- */
+  var eSeries = [{ name: 'Emergency fund', color: C3, type: 'area', opacity: .18, values: e.path, endLabel: true }];
+  legend($('#lg-eme'), eSeries);
+  drawChart($('#c-eme'), {
+    x: e.path, series: eSeries, height: 210,
+    xLabel: function (i) { return i === 0 ? 'now' : (i % 12 === 0 ? '+' + (i / 12) + 'y' : ''); },
+    xTip: function (i) { return i === 0 ? 'today' : 'in ' + i + ' month' + (i > 1 ? 's' : ''); },
+    tip: $('#t-eme'),
+    refs: [{ v: e.target, label: e.months + '-month target', color: C2 }],
+    markers: e.monthsToFill ? [{ i: e.monthsToFill, label: 'funded', color: C3 }] : []
+  });
+
+  /* ---- ladder ---- */
+  $('#ladder').innerHTML = e.ladder.map(function (b) {
+    return '<div class="ladrow"><span><span class="b">' + b.bucket + '</span> <span class="w">· ' + b.why + '</span></span>' +
+      '<span class="v">' + fmtShort(b.amount) + '</span></div>';
+  }).join('');
+  $('#dragNote').innerHTML = e.drag > 0
+    ? 'Held at ' + pct(p.emergency.parkYield, 2) + ' against ' + pct(p.emergency.inflation, 2) + ' inflation, the fund loses about <b>' +
+      fmtShort(e.drag) + ' of purchasing power a year</b>. That is the premium on being liquid — worth paying, worth knowing.'
+    : 'At ' + pct(p.emergency.parkYield, 2) + ' the fund at least keeps pace with inflation.';
+
+  /* ---- erosion ---- */
+  var dSeries = [
+    { name: 'Balance', color: C1, type: 'line', values: e.erosion.map(function (x) { return x.nominal; }), endLabel: true },
+    { name: "Worth in today's ₹", color: C2, type: 'line', dash: true, values: e.erosion.map(function (x) { return x.real; }), endLabel: true }
+  ];
+  legend($('#lg-drag'), dSeries);
+  drawChart($('#c-drag'), {
+    x: e.erosion, series: dSeries, height: 200,
+    xLabel: function (i) { return i === 0 ? 'now' : '+' + i + 'y'; },
+    xTip: function (i) { return i === 0 ? 'today' : 'in ' + i + ' years'; },
+    tip: $('#t-drag')
+  });
+}
+
+function miniTable(id, head, body) {
+  var h = '<table><thead><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>';
+  h += body.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join(''); }).join('');
+  $('#' + id).innerHTML = h + '</tbody></table>';
+}
+
+/* ---------------- actions ---------------- */
+function renderActions(s, p, r) {
+  var e = r.e, l = r.l, h = r.h, o = r.o, out = [];
+
+  if (e.gap > 0) {
+    out.push({
+      sev: e.runway < 1 ? 0 : e.runway < 3 ? 1 : 2, ico: '⛁', tone: '--s3',
+      nm: 'Top up the emergency fund by ' + fmtShort(e.gap),
+      nt: e.runway < 3
+        ? 'You are ' + e.runway.toFixed(1) + ' months from having to sell investments — probably in the same month the market is down. This comes before every other line on this page.'
+        : 'You are at ' + e.runway.toFixed(1) + ' of ' + e.months + ' months. Enough to absorb a shock, not enough to absorb a gap in income.',
+      amt: e.monthsToFill
+        ? 'At ' + fmtShort(s.eSetAside) + '/month you get there in <b>' + e.monthsToFill + ' months</b>.'
+        : 'Nothing is going in each month — set a standing instruction.'
+    });
+  } else {
+    out.push({ done: true, ico: '⛁', tone: '--s3', nm: 'Emergency fund is funded',
+      nt: e.months + ' months of burn, ' + fmtShort(e.target) + ', reachable in a day.', amt: '' });
+  }
+
+  if (l.gap > 0) {
+    out.push({
+      sev: s.sDependants > 0 ? 0 : 3, ico: '☂', tone: '--s2',
+      nm: 'Add ' + fmtShort(l.gap) + ' of term cover',
+      nt: s.sDependants > 0
+        ? s.sDependants + ' people depend on your income. On these numbers the family needs ' + fmtShort(l.rec) + ' to replace it, clear the loans and still meet the goals.'
+        : 'No dependants, so this is the least urgent line here — but cover is cheapest today and gets repriced by your health, not your plans.',
+      amt: 'Indicative extra premium <b>' + fmtShort(l.gapPremium) + '/year</b> to age ' + s.lCoverTill +
+           (s.chk.lSmoker ? ' (smoker rates).' : '.')
+    });
+  } else {
+    out.push({ done: true, ico: '☂', tone: '--s2', nm: 'Life cover is adequate',
+      nt: 'You hold ' + fmtShort(s.lExisting) + ' against a need of ' + fmtShort(l.rec) + '.', amt: '' });
+  }
+
+  if (l.surplusAt != null && l.surplusAt < s.lCoverTill - 3 && l.gap > 0) {
+    out.push({
+      sev: 4, ico: '≡', tone: '--s1',
+      nm: 'Ladder the cover rather than buying one policy',
+      nt: 'Your need falls below what you already hold at age ' + l.surplusAt + '. Buying the whole ' + fmtShort(l.rec) +
+          ' to age ' + s.lCoverTill + ' means paying for cover you will not need for the last ' + (s.lCoverTill - l.surplusAt) + ' years.',
+      amt: 'Try a shorter, larger policy alongside the long one.'
+    });
+  }
+
+  if (h.gap > 0) {
+    out.push({
+      sev: 1, ico: '✚', tone: '--crit',
+      nm: 'Raise health cover to ' + fmtShort(h.need),
+      nt: 'A ' + (s.hAdults + s.hChildren) + '-person family in this tier needs about that today, and you hold ' +
+          fmtShort(h.own) + '. At ' + pct(p.health.medInfl, 0) + ' medical inflation the same care costs ' +
+          fmtShort(h.needLater) + ' by age ' + (s.hEldest + h.span) + '.',
+      amt: 'A ' + fmtShort(h.deductible) + ' base plus a ' + fmtShort(h.topup) + ' super top-up runs about <b>' +
+           fmtShort(h.premSplit) + '/year</b> — against ' + fmtShort(h.premSingle) + ' for one policy of the same size.'
+    });
+  } else {
+    out.push({ done: true, ico: '✚', tone: '--crit', nm: 'Health cover is adequate today',
+      nt: h.inadequateAt ? 'It stops keeping up around age ' + h.inadequateAt + '.' : 'And it keeps pace over the projection.', amt: '' });
+  }
+
+  if (s.chk.hCountCorp && s.hCorporate > 0) {
+    out.push({
+      sev: 2, ico: '⚠', tone: '--warn',
+      nm: 'You are counting ' + fmtShort(s.hCorporate) + ' of employer cover',
+      nt: 'It ends with the job — which, on an FI plan, is the day you retire. That is also when premiums are highest and pre-existing conditions are hardest to insure.',
+      amt: 'Without it your own cover is ' + fmtShort(s.hCover) + ' against a need of <b>' + fmtShort(h.need) + '</b>.'
+    });
+  }
+
+  out.push({
+    sev: 5, ico: '◇', tone: '--s1',
+    nm: 'Consider ' + fmtShort(o.ci) + ' critical illness and ' + fmtShort(o.pa) + ' disability cover',
+    nt: 'Term insurance pays when you die. These pay when you survive but cannot earn — statistically the likelier event, and the one that also stops the SIP.',
+    amt: 'Indicative <b>' + fmtShort(o.ciPremium + o.paPremium) + '/year</b> for both.'
+  });
+
+  out.push({
+    sev: 6, ico: '⌂', tone: '--s3',
+    nm: 'Set aside ' + fmtShort(h.setAsideToday) + ' today for health cover after you stop working',
+    nt: 'By age ' + (s.hEldest + h.span) + ' the same treatment costs ' + fmtShort(h.needLater) +
+        '. Invested at ' + pct(p.health.portfolioReturn, 1) + ' that is what it takes now to meet it.',
+    amt: ''
+  });
+
+  out.sort(function (a, b) { return (a.done ? 90 : a.sev) - (b.done ? 90 : b.sev); });
+
+  var sev = ['Do first', 'Urgent', 'Soon', 'Worth doing', 'Worth doing', 'Consider', 'Consider'];
+  $('#actList').innerHTML = out.map(function (a) {
+    var tag = a.done ? '' : '<span class="prio" style="background:var(' + a.tone + ');color:#fff">' + (sev[a.sev] || 'Consider') + '</span>';
+    return '<div class="act' + (a.done ? ' done' : '') + '">' +
+      '<span class="badge" style="background:var(' + a.tone + ');color:#fff">' + (a.done ? '✓' : a.ico) + '</span>' +
+      '<div style="flex:1;min-width:0"><div class="nm">' + a.nm + tag + '</div>' +
+      '<div class="nt">' + a.nt + '</div>' +
+      (a.amt ? '<div class="amt">' + a.amt + '</div>' : '') + '</div></div>';
+  }).join('');
+
+  var totalPrem = l.premium + h.premSplit + o.ciPremium + o.paPremium;
+  $('#actIntro').innerHTML = 'Ordered by what would hurt most if it happened tomorrow. Fully covered, the premiums here come to about <b>' +
+    fmtShort(totalPrem) + ' a year</b> — ' + pct(totalPrem / Math.max(1, s.sHouseholdExp), 1) + ' of your household spend.';
+  $('#backNote').textContent = 'Premiums of about ' + fmtShort(totalPrem) + '/yr belong inside your FI expense number.';
+}
+
+/* ---------------- recompute ---------------- */
+var tmr = null;
+function recompute() {
+  clearTimeout(tmr);
+  tmr = setTimeout(function () {
+    var s = readUI();
+    applyConditionals(s);
+    var p = toParams(s);
+    var r = {
+      e: S.emergency(p.emergency),
+      l: S.life(p.life),
+      h: S.health(p.health),
+      o: S.other(p.other)
+    };
+    r.score = S.score(r.e, r.l, r.h);
+    LAST = { s: s, p: p, r: r, score: r.score };
+    hints(s, p, r);
+    if ($('#pg-results').classList.contains('on')) renderResults(s, p, r);
+    renderActions(s, p, r);
+    save();
+    publish(r);
+  }, 90);
+}
+
+/* ---------------- wiring ---------------- */
+Kit.initShell({
+  tool: 'shield',
+  resetKey: KEY,
+  onChange: function () { recompute(); },
+  onTheme: function () { if (LAST && $('#pg-results').classList.contains('on')) renderResults(LAST.s, LAST.p, LAST.r); },
+  onTab: function (t) { if (t === 'results' && LAST) renderResults(LAST.s, LAST.p, LAST.r); }
+});
+
+document.addEventListener('input', function (e) { if (e.target.classList.contains('inp') && e.target.id) recompute(); });
+$$('.sw input[type=checkbox]').forEach(function (c) { c.addEventListener('change', recompute); });
+$('#addGoal').addEventListener('click', function () {
+  state.goals.push({ amount: 2500000, years: 10 });
+  buildGoals(); recompute();
+});
+$('#pullFire').addEventListener('click', function () { pullFromFire(false); recompute(); });
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-tbl]'); if (!b) return;
+  var t = $('#' + b.dataset.tbl); t.classList.toggle('on');
+  b.textContent = t.classList.contains('on') ? 'Hide numbers' : 'Show numbers';
+});
+var rt = null;
+window.addEventListener('resize', function () {
+  clearTimeout(rt);
+  rt = setTimeout(function () { if (LAST && $('#pg-results').classList.contains('on')) renderResults(LAST.s, LAST.p, LAST.r); }, 180);
+});
+
+/* ---------------- boot ---------------- */
+var had = load();
+renderFromFire();
+if (!had) pullFromFire(true);      /* first visit: start from the plan, not from nothing */
+buildGoals();
+recompute();
+})();
+</script>
+</body>
+</html>

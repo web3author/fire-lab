@@ -1,7 +1,7 @@
 {
-  "name": "FIRE Lab — FI & Inflation Calculator",
+  "name": "FIRE Lab — FI, Inflation & Protection",
   "short_name": "FIRE Lab",
-  "description": "Client-side FI/FIRE projection: step-up inflation, lump sum, step-up SIP, step-up withdrawals, India capital-gains tax, and milestone tracking.",
+  "description": "Client-side money tools: FI/FIRE projection with step-up inflation, SIP and withdrawals, plus emergency-fund and insurance cover sizing.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -14,5 +14,21 @@
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "FIRE Lab — projection",
+      "short_name": "FIRE Lab",
+      "description": "Corpus, inflation and milestones",
+      "url": "./index.html",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Shield — insurance & emergency fund",
+      "short_name": "Shield",
+      "description": "Emergency fund, term life and health cover",
+      "url": "./shield.html",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    }
   ]
 }
