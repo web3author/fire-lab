@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=5">
+<title>Roof — Rent vs Buy</title>
+<meta name="description" content="Client-side rent-vs-buy comparison for India: stamp duty, EMI, maintenance, tax relief, appreciation and the invested difference — as net worth on both paths.">
+<meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Roof">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23eb6834'/%3E%3Cpath d='M11 30 L32 13 L53 30 M17 27 v22 h30 V27' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="lib/kit.css">
+<script src="lib/kit.js"></script>
+<script src="lib/chart.js"></script>
+<style>
+/* ============ Roof only ============ */
+.verdict{display:flex;gap:14px;align-items:flex-start;margin-top:11px}
+.verdict .big{font-size:38px;line-height:1.05;font-weight:720;letter-spacing:-.035em}
+.verdict .sub2{font-size:13.5px;color:var(--ink-2);margin-top:5px}
+.verdict .sub2 b{color:var(--ink-1);font-weight:640}
+.vs{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:stretch;margin-bottom:12px}
+.vscol{background:var(--surface-1);border:1px solid var(--hair);border-radius:14px;box-shadow:var(--shadow);padding:13px}
+.vscol .h{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);display:flex;align-items:center;gap:6px}
+.vscol .h .d{width:9px;height:9px;border-radius:3px}
+.vscol .n{font-size:21px;font-weight:700;letter-spacing:-.03em;margin-top:6px;font-variant-numeric:tabular-nums}
+.vscol .s{font-size:11.5px;color:var(--ink-3);margin-top:3px;line-height:1.35}
+.vscol.win{border-color:var(--s3);box-shadow:0 0 0 1px var(--s3),var(--shadow)}
+.vsmid{display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--ink-3);letter-spacing:.06em}
+.kv{display:flex;align-items:baseline;gap:8px;font-size:12.5px;padding:7px 0;border-bottom:1px solid var(--hair)}
+.kv:last-child{border-bottom:0}
+.kv .k{color:var(--ink-2)}
+.kv .v{margin-left:auto;font-weight:650;font-variant-numeric:tabular-nums}
+.kv .v.bad{color:var(--crit)}
+.kv .v.good{color:var(--good-ink)}
+</style>
+</head>
+<body>
+
+<div class="appbar">
+  <div id="toolSwitch"></div>
+  <div class="spacer"></div>
+  <button class="ghostbtn" id="installBtn" hidden>Install</button>
+  <button class="iconbtn" id="themeBtn" title="Theme" aria-label="Toggle theme">◐</button>
+  <button class="iconbtn" id="resetBtn" title="Reset to defaults" aria-label="Reset">↺</button>
+</div>
+
+<main>
+<!-- ============================ INPUTS ============================ -->
+<section class="tabpage on" id="pg-inputs">
+
+  <div class="linkcard" id="fromSuite" hidden>
+    <div class="lh"><span class="tag">Your plan</span> <span>Read from the other tools</span></div>
+    <div class="chips" id="fromSuiteChips"></div>
+    <button class="addbtn" type="button" id="pullSuite" style="margin-top:10px">Pull these into the fields below</button>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s2-soft);color:var(--s2)">⌂</span><h2>The place you would buy<span class="sub"> · and what it really costs</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row">
+        <label class="f"><span class="lb">All-in asking price</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="price" value="12000000" min="0" step="100000"></span>
+          <span class="hint" id="priceWords"></span>
+        </label>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb">Down payment</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="downPct" value="20" min="0" max="100" step="5"><span class="unit r">%</span></span>
+        </label>
+        <label class="f"><span class="lb">Stamp duty</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="stampDutyPct" value="6" min="0" max="15" step="0.5"><span class="unit r">%</span></span>
+        </label>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb">Registration + legal</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="registrationPct" value="1" min="0" max="5" step="0.25"><span class="unit r">%</span></span>
+        </label>
+        <label class="f"><span class="lb">Broker on purchase</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="brokerageBuyPct" value="1" min="0" max="5" step="0.25"><span class="unit r">%</span></span>
+        </label>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb">Interiors &amp; moving in</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="interiors" value="1500000" min="0" step="100000"></span>
+        </label>
+        <label class="f"><span class="lb">Price growth a year</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="appreciation" value="6" min="-5" max="25" step="0.25"><span class="unit r">%</span></span>
+        </label>
+      </div>
+      <p class="hint" id="upfrontWords"></p>
+    </div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s1-soft);color:var(--s1)">%</span><h2>The loan<span class="sub"> · and what you keep paying</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row two">
+        <label class="f"><span class="lb">Interest rate</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="rate" value="8.5" min="0" max="20" step="0.05"><span class="unit r">%</span></span>
+        </label>
+        <label class="f"><span class="lb">Tenure</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="numeric" id="tenureYears" value="20" min="1" max="35"><span class="unit r">yr</span></span>
+        </label>
+      </div>
+      <p class="hint" id="emiWords"></p>
+      <div class="divider"></div>
+      <p class="grp-t">Running costs of owning</p>
+      <div class="row two">
+        <label class="f"><span class="lb">Society maintenance / month</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="maintenanceMonthly" value="5000" min="0" step="500"></span>
+        </label>
+        <label class="f"><span class="lb">Property tax / year</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="propertyTaxAnnual" value="12000" min="0" step="1000"></span>
+        </label>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb">Repairs a year</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="repairsPct" value="0.5" min="0" max="3" step="0.1"><span class="unit r">%</span></span>
+          <span class="hint">Of the property's value.</span>
+        </label>
+        <label class="f"><span class="lb">Home insurance / year</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="insuranceAnnual" value="6000" min="0" step="1000"></span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s3-soft);color:var(--s3)">⌸</span><h2>Renting the same place instead<span class="sub"> · the honest alternative</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row two">
+        <label class="f"><span class="lb">Rent / month</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="rent" value="35000" min="0" step="1000"></span>
+        </label>
+        <label class="f"><span class="lb">Rent rises a year</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="rentEscalation" value="7" min="0" max="20" step="0.5"><span class="unit r">%</span></span>
+        </label>
+      </div>
+      <div class="row three">
+        <label class="f"><span class="lb">Deposit</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="numeric" id="depositMonths" value="3" min="0" max="12"><span class="unit r">mo</span></span>
+        </label>
+        <label class="f"><span class="lb">Move every</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="numeric" id="moveEveryYears" value="3" min="0" max="20"><span class="unit r">yr</span></span>
+        </label>
+        <label class="f"><span class="lb">Moving costs</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="moveCostMonths" value="1" min="0" max="4" step="0.5"><span class="unit r">mo</span></span>
+        </label>
+      </div>
+      <p class="hint" id="yieldWords"></p>
+    </div>
+  </div>
+
+  <div class="card" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:rgba(208,59,59,.12);color:var(--crit)">⌗</span><h2>Money &amp; tax<span class="sub"> · what the difference earns</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row two">
+        <label class="f"><span class="lb">Your portfolio return</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="portfolioReturn" value="12" min="0" max="30" step="0.25"><span class="unit r">%</span></span>
+          <span class="hint">What the money you do not sink into a house would earn.</span>
+        </label>
+        <label class="f"><span class="lb">General inflation</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="inflation" value="6" min="0" max="20" step="0.25"><span class="unit r">%</span></span>
+        </label>
+      </div>
+      <div class="row">
+        <label class="f"><span class="lb">Compare over</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="numeric" id="years" value="15" min="2" max="40"><span class="unit r">yr</span></span>
+          <span class="hint">How long before you would realistically sell or move on.</span>
+        </label>
+      </div>
+      <div class="divider"></div>
+      <div class="row"><div class="seg" id="taxRegime" data-seg>
+        <button type="button" data-v="new" aria-pressed="true">New regime</button>
+        <button type="button" data-v="old" aria-pressed="false">Old regime</button>
+      </div></div>
+      <p class="hint">The new regime gives no Section 24(b) relief on a self-occupied home. If you are on it, the interest deduction is worth nothing.</p>
+      <div class="row two">
+        <label class="f"><span class="lb">Your marginal tax rate</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="marginalRate" value="30" min="0" max="45" step="1"><span class="unit r">%</span></span>
+        </label>
+        <label class="f" data-when="taxRegime=old"><span class="lb">80C room left</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="sec80cHeadroom" value="0" min="0" max="150000" step="10000"></span>
+          <span class="hint">After EPF and ELSS.</span>
+        </label>
+      </div>
+      <p class="hint" id="taxWords"></p>
+      <div class="divider"></div>
+      <p class="grp-t">When you sell</p>
+      <div class="row two">
+        <label class="f"><span class="lb">Selling cost</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="sellingCostPct" value="1.5" min="0" max="6" step="0.25"><span class="unit r">%</span></span>
+        </label>
+        <label class="f"><span class="lb">Capital-gains rate</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="ltcgRate" value="12.5" min="0" max="35" step="0.5"><span class="unit r">%</span></span>
+        </label>
+      </div>
+      <label class="sw"><input type="checkbox" id="sec54"><span class="track"></span><span class="txt">I would roll the gain into another house (Sec 54)</span></label>
+    </div>
+  </div>
+
+  <div class="note">
+    Both paths are compared as net worth, not as monthly outgo. Whatever one path does
+    not spend, the other invests — that is the only fair comparison. Everything runs in
+    your browser; nothing is sent anywhere.
+  </div>
+</section>
+
+<!-- ============================ COMPARE ============================ -->
+<section class="tabpage" id="pg-compare">
+  <div class="hero" id="hero"></div>
+  <div class="vs" id="vs"></div>
+  <div class="tiles three" id="tiles"></div>
+
+  <div class="chartcard">
+    <h3>What you would be worth, either way</h3>
+    <p class="why">Property equity plus investments on one side; investments alone on the other. Both net of what it costs to get out.</p>
+    <div class="legend" id="lg-nw"></div>
+    <div class="chartwrap"><svg class="plot" id="c-nw"></svg><div class="tip" id="t-nw"></div></div>
+    <button class="tblbtn" data-tbl="tb-nw" type="button">Show numbers</button>
+    <div class="minitbl" id="tb-nw"></div>
+  </div>
+
+  <div class="chartcard">
+    <h3>Monthly outgo</h3>
+    <p class="why">The EMI is fixed and the rent is not. Where these cross is the month owning starts to feel cheaper — which is not the same as being ahead.</p>
+    <div class="legend" id="lg-flow"></div>
+    <div class="chartwrap"><svg class="plot" id="c-flow"></svg><div class="tip" id="t-flow"></div></div>
+  </div>
+
+  <div class="chartcard">
+    <h3>Money that does not come back</h3>
+    <p class="why">Rent is gone. So is loan interest, stamp duty, maintenance and property tax. Only principal builds equity.</p>
+    <div class="legend" id="lg-sunk"></div>
+    <div class="chartwrap"><svg class="plot" id="c-sunk"></svg><div class="tip" id="t-sunk"></div></div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s1-soft);color:var(--s1)">⇄</span><h2>If you are wrong about one thing<span class="sub"> · gap at the horizon</span></h2><span class="chev">›</span></div>
+    <div class="card-b"><div class="sens" id="sens"></div>
+      <p class="hint">Green means buying ends ahead. Red means renting does.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ VERDICT ============================ -->
+<section class="tabpage" id="pg-verdict">
+  <div class="note" id="verdictIntro"></div>
+  <div id="findings"></div>
+  <a class="xlink" href="./shield.html" style="margin-bottom:12px">
+    <span class="ic" style="background:var(--s3)"><svg viewBox="0 0 64 64"><path d="M32 7 L54 16 v17 c0 13-9.5 20.5-22 24.5 -12.5-4-22-11.5-22-24.5 V16z" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round"/></svg></span>
+    <span class="tx"><span class="a">A loan this size needs cover behind it</span><span class="b" id="shieldNote">Shield sizes term cover so the family is not left with the EMI.</span></span>
+    <span class="go">›</span>
+  </a>
+</section>
+</main>
+
+<nav class="tabbar" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="inputs"><svg viewBox="0 0 24 24"><path d="M3 10l9-7 9 7"/><path d="M5 9v11h14V9"/></svg>Inputs</button>
+  <button role="tab" aria-selected="false" data-tab="compare"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-5 3 3 5-7"/></svg>Compare</button>
+  <button role="tab" aria-selected="false" data-tab="verdict"><svg viewBox="0 0 24 24"><path d="M4 7h10M4 12h16M4 17h7"/><path d="M17 6l2 2 3-3.5"/></svg>Verdict</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<!-- ==========================================================================
+     Roof — client-side rent vs buy. No network. No dependencies.
+     Shared kit: lib/kit.css, lib/kit.js, lib/chart.js
+     ========================================================================== -->
+<script>
+/* ============================================================
+   Roof — rent vs buy engine (pure, no DOM)
+
+   The comparison is net worth, not monthly outgo. Two households run in
+   parallel with identical income. The buyer sinks cash into a down payment,
+   stamp duty and interiors; the renter invests exactly that money instead.
+   Each month, whichever household spends less on housing invests the
+   difference. At any year, both are valued as if they liquidated.
+
+   Monthly compounding, annual reporting — same shape as the FIRE engine.
+   ============================================================ */
+(function (root) {
+  'use strict';
+
+  var M = 12;
+
+  function emiFor(principal, annualRate, years) {
+    if (!(principal > 0) || !(years > 0)) return 0;
+    var r = annualRate / M, n = years * M;
+    if (r <= 0) return principal / n;
+    var f = Math.pow(1 + r, n);
+    return principal * r * f / (f - 1);
+  }
+
+  function simulate(p) {
+    var loan = Math.max(0, p.price * (1 - p.downPct));
+    var emi = emiFor(loan, p.rate, p.tenureYears);
+
+    /* Everything the buyer must find on day one. */
+    var acquisitionPct = p.stampDutyPct + p.registrationPct + p.brokerageBuyPct;
+    var buyUpfront = p.price * p.downPct + p.price * acquisitionPct + p.interiors;
+    /* Cost basis for capital gains — duty and interiors count. */
+    var costBasis = p.price + p.price * acquisitionPct + p.interiors;
+
+    var deposit = p.rent * p.depositMonths;
+    var rentUpfront = deposit + p.rent * p.moveCostMonths;
+
+    var balance = loan, propValue = p.price;
+    var buyPort = 0, buyBasis = 0;
+    /* The renter starts by investing the cash the buyer just sank. */
+    var rentPort = Math.max(0, buyUpfront - rentUpfront), rentBasis = rentPort;
+
+    var rentNow = p.rent, maint = p.maintenanceMonthly;
+    var ptax = p.propertyTaxAnnual, ins = p.insuranceAnnual;
+
+    var pr = Math.pow(1 + p.portfolioReturn, 1 / M) - 1;
+    var ar = Math.pow(1 + p.appreciation, 1 / M) - 1;
+    var lr = p.rate / M;
+
+    var rows = [], cumInterest = 0, cumRent = 0, cumOwnSunk = 0, cumTaxSaved = 0, cumPrincipal = 0;
+    var paidOffYear = null;
+
+    for (var y = 0; y < p.years; y++) {
+      var yInt = 0, yPrin = 0, yOwn = 0, yRent = 0, yMaint = 0, ySunk = 0;
+      var moveCost = (y > 0 && p.moveEveryYears > 0 && y % p.moveEveryYears === 0) ? rentNow * p.moveCostMonths : 0;
+
+      for (var m = 0; m < M; m++) {
+        var interest = balance > 0 ? balance * lr : 0;
+        var principal = balance > 0 ? Math.max(0, Math.min(balance, emi - interest)) : 0;
+        balance = Math.max(0, balance - principal);
+        if (balance <= 0 && paidOffYear === null && loan > 0) paidOffYear = p.startYear + y;
+        yInt += interest; yPrin += principal;
+
+        var repairs = propValue * p.repairsPct / M;
+        var ownMonthly = interest + principal + maint + ptax / M + ins / M + repairs;
+        var rentMonthly = rentNow + (m === 0 ? moveCost : 0);
+
+        yOwn += ownMonthly; yRent += rentMonthly;
+        yMaint += maint + ptax / M + ins / M + repairs;
+        ySunk += interest + maint + ptax / M + ins / M + repairs;
+
+        /* Growth first, then the month's saving goes in — same order as FIRE. */
+        buyPort += buyPort * pr; rentPort += rentPort * pr;
+        var diff = ownMonthly - rentMonthly;
+        if (diff > 0) { rentPort += diff; rentBasis += diff; }
+        else { buyPort += -diff; buyBasis += -diff; }
+
+        propValue += propValue * ar;
+      }
+
+      /* Section 24(b) and 80C land once a year, and only under the old regime. */
+      var intDed = Math.min(yInt, 200000);
+      var prinDed = Math.min(yPrin, p.sec80cHeadroom);
+      var taxSaved = p.taxRegime === 'old' ? (intDed + prinDed) * p.marginalRate : 0;
+      buyPort += taxSaved; buyBasis += taxSaved;
+
+      cumInterest += yInt; cumPrincipal += yPrin; cumRent += yRent;
+      cumOwnSunk += ySunk; cumTaxSaved += taxSaved;
+
+      /* Value both households as if they got out today. */
+      var saleNet = propValue * (1 - p.sellingCostPct);
+      var propGain = Math.max(0, saleNet - costBasis);
+      var propTax = p.sec54 ? 0 : propGain * p.ltcgRate;
+      var buyPortTax = Math.max(0, buyPort - buyBasis) * p.equityLtcg;
+      var rentPortTax = Math.max(0, rentPort - rentBasis) * p.equityLtcg;
+
+      var nwBuy = saleNet - propTax - balance + buyPort - buyPortTax;
+      var nwRent = rentPort - rentPortTax + deposit;
+
+      rows.push({
+        y: y, year: p.startYear + y, n: y + 1,
+        propValue: propValue, balance: balance, equity: propValue - balance,
+        buyPort: buyPort, rentPort: rentPort,
+        nwBuy: nwBuy, nwRent: nwRent, diff: nwBuy - nwRent,
+        ownMonthly: yOwn / M,
+        /* Rent as billed. Moving costs are real but lumpy — folding them into the
+           monthly average makes rent look like it falls, which it never does. They
+           stay in the net-worth maths above and in the sunk-cost total below. */
+        rentMonthly: rentNow, rentAllIn: yRent / M, moveCost: moveCost,
+        yInt: yInt, yPrin: yPrin, yRent: yRent, taxSaved: taxSaved,
+        /* Sunk = money with nothing to show for it. Duty is sunk on day one. */
+        sunkBuy: cumOwnSunk + p.price * acquisitionPct - cumTaxSaved,
+        sunkRent: cumRent
+      });
+
+      rentNow *= (1 + p.rentEscalation);
+      maint *= (1 + p.inflation);
+      ptax *= (1 + p.inflation);
+      ins *= (1 + p.inflation);
+    }
+
+    return {
+      rows: rows, emi: emi, loan: loan, buyUpfront: buyUpfront, costBasis: costBasis,
+      deposit: deposit, paidOffYear: paidOffYear,
+      acquisitionCost: p.price * acquisitionPct,
+      rentalYield: p.price > 0 ? (p.rent * M) / p.price : 0,
+      priceToRent: p.rent > 0 ? p.price / (p.rent * M) : 0
+    };
+  }
+
+  /* First year the buyer is ahead and stays ahead. */
+  function breakeven(sim) {
+    var rows = sim.rows;
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].diff >= 0) {
+        var holds = true;
+        for (var j = i; j < rows.length; j++) if (rows[j].diff < 0) { holds = false; break; }
+        if (holds) return rows[i];
+      }
+    }
+    return null;
+  }
+
+  /* The month owning costs less than renting. */
+  function outgoCrossover(sim) {
+    var rows = sim.rows;
+    for (var i = 0; i < rows.length; i++) if (rows[i].rentMonthly >= rows[i].ownMonthly) return rows[i];
+    return null;
+  }
+
+  /* What price growth would buying need to end level? Bisection on the gap. */
+  function requiredAppreciation(p) {
+    function gapAt(a) {
+      var q = {}; for (var k in p) q[k] = p[k];
+      q.appreciation = a;
+      var r = simulate(q).rows;
+      return r[r.length - 1].diff;
+    }
+    var lo = -0.05, hi = 0.30;
+    if (gapAt(lo) > 0) return lo;          /* wins even if prices fall */
+    if (gapAt(hi) < 0) return null;        /* cannot win at any sane rate */
+    for (var i = 0; i < 40; i++) {
+      var mid = (lo + hi) / 2;
+      if (gapAt(mid) < 0) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+
+  function summary(p, sim) {
+    var rows = sim.rows, last = rows[rows.length - 1];
+    var be = breakeven(sim), xo = outgoCrossover(sim);
+    return {
+      last: last, breakeven: be, outgoCrossover: xo,
+      buyWins: last.diff >= 0,
+      gap: last.diff,
+      required: requiredAppreciation(p),
+      totalInterest: rows.reduce(function (a, r) { return a + r.yInt; }, 0),
+      totalRent: rows.reduce(function (a, r) { return a + r.yRent; }, 0),
+      totalTaxSaved: rows.reduce(function (a, r) { return a + r.taxSaved; }, 0)
+    };
+  }
+
+  root.ROOF = {
+    simulate: simulate, breakeven: breakeven, outgoCrossover: outgoCrossover,
+    requiredAppreciation: requiredAppreciation, summary: summary, emiFor: emiFor
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script>
+(function () {
+'use strict';
+var Kit = window.Kit, Viz = window.Viz, R = window.ROOF;
+var Store = Kit.Store, KEY = 'firelab.roof.v1';
+var drawChart = Viz.drawChart, legend = Viz.legend;
+var fmtShort = Kit.fmtShort, fmtFull = Kit.fmtFull, pct = Kit.pct, words = Kit.words, css = Kit.css, toast = Kit.toast;
+var $ = Kit.$, $$ = Kit.$$;
+
+var LAST = null;
+
+function readUI() {
+  var s = { seg: {}, chk: {} };
+  $$('.inp[id]').forEach(function (e) { s[e.id] = +e.value || 0; });
+  $$('[data-seg]').forEach(function (g) {
+    var on = $('[aria-pressed="true"]', g);
+    s.seg[g.id] = on ? on.dataset.v : g.querySelector('button').dataset.v;
+  });
+  $$('.sw input[type=checkbox]').forEach(function (c) { s.chk[c.id] = c.checked; });
+  return s;
+}
+
+function toParams(s) {
+  return {
+    startYear: new Date().getFullYear(),
+    years: Math.max(2, s.years),
+    price: s.price, downPct: s.downPct / 100,
+    stampDutyPct: s.stampDutyPct / 100, registrationPct: s.registrationPct / 100,
+    brokerageBuyPct: s.brokerageBuyPct / 100, interiors: s.interiors,
+    appreciation: s.appreciation / 100,
+    rate: s.rate / 100, tenureYears: s.tenureYears,
+    maintenanceMonthly: s.maintenanceMonthly, propertyTaxAnnual: s.propertyTaxAnnual,
+    repairsPct: s.repairsPct / 100, insuranceAnnual: s.insuranceAnnual,
+    rent: s.rent, rentEscalation: s.rentEscalation / 100,
+    depositMonths: s.depositMonths, moveEveryYears: s.moveEveryYears, moveCostMonths: s.moveCostMonths,
+    portfolioReturn: s.portfolioReturn / 100, inflation: s.inflation / 100,
+    taxRegime: s.seg.taxRegime, marginalRate: s.marginalRate / 100, sec80cHeadroom: s.sec80cHeadroom,
+    sellingCostPct: s.sellingCostPct / 100, ltcgRate: s.ltcgRate / 100, sec54: !!s.chk.sec54,
+    equityLtcg: 0.125
+  };
+}
+
+function applyConditionals(s) {
+  $$('[data-when]').forEach(function (e) {
+    var p = e.dataset.when.split('='), k = p[0], v = p[1], on;
+    if (s.seg[k] !== undefined) on = s.seg[k] === v;
+    else if (s.chk[k] !== undefined) on = s.chk[k] === (v === '1');
+    else on = true;
+    e.style.display = on ? '' : 'none';
+  });
+}
+
+/* ---------------- persistence ---------------- */
+function save() {
+  var d = { v: 1, fields: {}, seg: {}, chk: {} };
+  $$('.inp[id]').forEach(function (e) { d.fields[e.id] = e.value; });
+  $$('[data-seg]').forEach(function (g) { var on = $('[aria-pressed="true"]', g); d.seg[g.id] = on ? on.dataset.v : null; });
+  $$('.sw input[type=checkbox]').forEach(function (c) { d.chk[c.id] = c.checked; });
+  Store.set(KEY, JSON.stringify(d));
+}
+function load() {
+  var raw = Store.get(KEY);
+  if (!raw) return false;
+  try {
+    var d = JSON.parse(raw);
+    Object.keys(d.fields || {}).forEach(function (k) { var e = $('#' + k); if (e) e.value = d.fields[k]; });
+    Object.keys(d.seg || {}).forEach(function (k) {
+      var g = $('#' + k); if (!g || !d.seg[k]) return;
+      $$('button', g).forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === d.seg[k]); });
+    });
+    Object.keys(d.chk || {}).forEach(function (k) { var e = $('#' + k); if (e) e.checked = !!d.chk[k]; });
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ---------------- handoff ---------------- */
+function renderFromSuite() {
+  var p = Kit.profile.get(), host = $('#fromSuite');
+  if (!p || (p.inflation == null && p.returnAccum == null)) { host.hidden = true; return; }
+  host.hidden = false;
+  var chips = [];
+  if (p.returnAccum) chips.push(['Portfolio return', p.returnAccum + '%']);
+  if (p.inflation) chips.push(['Inflation', p.inflation + '%']);
+  if (p.corpusNow) chips.push(['Corpus today', fmtShort(p.corpusNow)]);
+  if (p.currentAge && p.fiAge) chips.push(['Years to FI', (p.fiAge - p.currentAge)]);
+  $('#fromSuiteChips').innerHTML = chips.map(function (c) {
+    return '<span class="chip"><span class="k">' + c[0] + '</span><span class="v">' + c[1] + '</span></span>';
+  }).join('');
+}
+
+function pullFromSuite(silent) {
+  var p = Kit.profile.get();
+  if (!p) return false;
+  function set(id, v) { var e = $('#' + id); if (e && v != null && isFinite(v) && v > 0) e.value = v; }
+  set('portfolioReturn', p.returnAccum);
+  set('inflation', p.inflation);
+  /* A sensible horizon: however long you have until FI. */
+  if (p.fiAge && p.currentAge && p.fiAge > p.currentAge) set('years', p.fiAge - p.currentAge);
+  if (!silent) toast('Pulled from your plan');
+  return true;
+}
+
+function publish(s, sim, sum) {
+  Kit.profile.patch('roof', {
+    homeLoanOutstanding: Math.round(sim.loan),
+    homeLoanYears: s.tenureYears,
+    homeLoanEmi: Math.round(sim.emi),
+    housingMonthly: Math.round(sum.buyWins ? sim.rows[0].ownMonthly : sim.rows[0].rentMonthly),
+    rentVsBuyVerdict: sum.buyWins ? 'buy' : 'rent'
+  });
+}
+
+/* ---------------- hints ---------------- */
+function hints(s, p, sim, sum) {
+  $('#priceWords').textContent = '≈ ' + words(s.price) + ' rupees.';
+  $('#upfrontWords').innerHTML = 'Day one you need <b>' + fmtShort(sim.buyUpfront) + '</b> in cash — ' +
+    fmtShort(s.price * p.downPct) + ' down plus <b>' + fmtShort(sim.acquisitionCost) + '</b> of duty, registration and brokerage that buys you nothing, plus ' +
+    fmtShort(s.interiors) + ' of interiors. That is ' + (sim.acquisitionCost / Math.max(1, s.rent)).toFixed(0) + ' months of rent gone before you move in.';
+  $('#emiWords').innerHTML = 'EMI of <b>' + fmtShort(sim.emi) + '</b> a month on a ' + fmtShort(sim.loan) +
+    ' loan. Over ' + s.tenureYears + ' years you would pay ' + fmtShort(sim.emi * 12 * s.tenureYears - sim.loan) +
+    ' in interest alone — ' + pct((sim.emi * 12 * s.tenureYears - sim.loan) / Math.max(1, sim.loan), 0) + ' of what you borrowed.';
+  $('#yieldWords').innerHTML = 'That rent is a <b>' + pct(sim.rentalYield, 2) + '</b> yield on the price — ' +
+    sim.priceToRent.toFixed(0) + ' years of rent to buy the place outright. ' +
+    (sim.rentalYield < 0.04
+      ? 'Below about 4% the place does not pay for itself; the case for buying rests entirely on price growth.'
+      : 'That is a high yield for India — it helps the case for buying a lot.');
+  $('#taxWords').innerHTML = p.taxRegime === 'old'
+    ? 'Relief is worth about <b>' + fmtShort(sum.totalTaxSaved / Math.max(1, s.years)) + ' a year</b> on average, ' +
+      fmtShort(sum.totalTaxSaved) + ' over the horizon.'
+    : 'On the new regime you get <b>nothing</b> back on the interest. Switching this to old regime is worth checking.';
+}
+
+/* ---------------- compare ---------------- */
+function renderCompare(s, p, sim, sum) {
+  var C1 = css('--s1'), C2 = css('--s2'), C3 = css('--s3'), INK3 = css('--ink-3');
+  var rows = sim.rows, last = sum.last;
+
+  /* hero */
+  var hero = $('#hero');
+  hero.className = 'hero ' + (sum.buyWins ? 'ok' : 'miss');
+  var head = sum.breakeven
+    ? 'Buying pulls ahead in year ' + sum.breakeven.n
+    : (sum.buyWins ? 'Buying ends ahead' : 'Renting stays ahead');
+  hero.innerHTML =
+    '<div class="kicker">Over ' + s.years + ' years</div>' +
+    '<div class="verdict"><div>' +
+      '<div class="big">' + head + '</div>' +
+      '<div class="sub2">' +
+        (sum.buyWins
+          ? 'At year ' + s.years + ' buying leaves you <b>' + fmtShort(Math.abs(sum.gap)) + '</b> better off.'
+          : 'At year ' + s.years + ' renting and investing the difference leaves you <b>' + fmtShort(Math.abs(sum.gap)) + '</b> better off.') +
+        (sum.breakeven
+          ? ' If you might move before year ' + sum.breakeven.n + ', renting wins.'
+          : ' Buying does not catch up inside this horizon.') +
+      '</div>' +
+    '</div></div>';
+
+  /* side by side */
+  $('#vs').innerHTML =
+    '<div class="vscol' + (sum.buyWins ? ' win' : '') + '">' +
+      '<div class="h"><span class="d" style="background:' + C2 + '"></span>Buy</div>' +
+      '<div class="n">' + fmtShort(last.nwBuy) + '</div>' +
+      '<div class="s">' + fmtShort(last.propValue) + ' property' + (last.balance > 0 ? ', less ' + fmtShort(last.balance) + ' still owed' : ', loan cleared') +
+      (last.buyPort > 1000 ? ', plus ' + fmtShort(last.buyPort) + ' invested' : '') + '</div>' +
+    '</div>' +
+    '<div class="vsmid">VS</div>' +
+    '<div class="vscol' + (!sum.buyWins ? ' win' : '') + '">' +
+      '<div class="h"><span class="d" style="background:' + C1 + '"></span>Rent</div>' +
+      '<div class="n">' + fmtShort(last.nwRent) + '</div>' +
+      '<div class="s">' + fmtShort(last.rentPort) + ' invested, plus the ' + fmtShort(sim.deposit) + ' deposit back</div>' +
+    '</div>';
+
+  /* tiles */
+  var reqTxt = sum.required == null ? 'Not reachable'
+    : sum.required <= -0.049 ? 'Any' : pct(sum.required, 1);
+  var tiles = [
+    { t: 'Gap at year ' + s.years, v: (sum.gap >= 0 ? '+' : '−') + fmtShort(Math.abs(sum.gap)),
+      d: sum.gap >= 0 ? 'in favour of buying' : 'in favour of renting' },
+    { t: 'Price growth needed to break even', v: reqTxt,
+      d: sum.required == null ? 'even 30% a year does not close it'
+        : 'you assumed ' + pct(p.appreciation, 1) },
+    { t: 'Rental yield', v: pct(sim.rentalYield, 2), d: sim.priceToRent.toFixed(0) + ' years of rent = the price' }
+  ];
+  $('#tiles').innerHTML = tiles.map(function (x) {
+    return '<div class="tile"><div class="t">' + x.t + '</div><div class="v">' + x.v + '</div><div class="d">' + x.d + '</div></div>';
+  }).join('');
+
+  /* net worth */
+  var nwSeries = [
+    { name: 'Buy', color: C2, type: 'line', values: rows.map(function (r) { return r.nwBuy; }), endLabel: true },
+    { name: 'Rent + invest', color: C1, type: 'line', values: rows.map(function (r) { return r.nwRent; }), endLabel: true }
+  ];
+  legend($('#lg-nw'), nwSeries);
+  drawChart($('#c-nw'), {
+    x: rows, series: nwSeries, height: 250,
+    xLabel: function (i) { return 'y' + rows[i].n; },
+    xTip: function (i) { return 'year ' + rows[i].n + '  ·  ' + rows[i].year; },
+    tip: $('#t-nw'),
+    markers: sum.breakeven ? [{ i: sum.breakeven.y, label: 'break-even y' + sum.breakeven.n, color: C3 }] : [],
+    extraTip: function (i) {
+      var d = rows[i].diff;
+      return '<div class="tr" style="border-top:1px solid var(--hair);margin-top:5px;padding-top:5px">' +
+        (d >= 0 ? 'Buying ahead by' : 'Renting ahead by') + '<b>' + fmtShort(Math.abs(d)) + '</b></div>';
+    }
+  });
+  miniTable('tb-nw', ['Year', 'Buy', 'Rent', 'Gap'], rows.map(function (r) {
+    return [r.n, fmtShort(r.nwBuy), fmtShort(r.nwRent), (r.diff >= 0 ? '+' : '−') + fmtShort(Math.abs(r.diff))];
+  }));
+
+  /* monthly outgo */
+  var flowSeries = [
+    { name: 'Owning', color: C2, type: 'line', values: rows.map(function (r) { return r.ownMonthly; }), endLabel: true },
+    { name: 'Renting', color: C1, type: 'line', values: rows.map(function (r) { return r.rentMonthly; }), endLabel: true }
+  ];
+  legend($('#lg-flow'), flowSeries);
+  drawChart($('#c-flow'), {
+    x: rows, series: flowSeries, height: 210,
+    xLabel: function (i) { return 'y' + rows[i].n; },
+    xTip: function (i) { return 'year ' + rows[i].n; },
+    tip: $('#t-flow'),
+    markers: sum.outgoCrossover ? [{ i: sum.outgoCrossover.y, label: 'rent overtakes', color: C3 }] : [],
+    extraTip: function (i) {
+      return rows[i].moveCost > 0
+        ? '<div class="tr" style="border-top:1px solid var(--hair);margin-top:5px;padding-top:5px">Plus a move this year<b>' + fmtShort(rows[i].moveCost) + '</b></div>'
+        : '';
+    }
+  });
+
+  /* sunk cost */
+  var sunkSeries = [
+    { name: 'Gone, owning', color: C2, type: 'line', values: rows.map(function (r) { return r.sunkBuy; }), endLabel: true },
+    { name: 'Gone, renting', color: C1, type: 'line', values: rows.map(function (r) { return r.sunkRent; }), endLabel: true }
+  ];
+  legend($('#lg-sunk'), sunkSeries);
+  drawChart($('#c-sunk'), {
+    x: rows, series: sunkSeries, height: 210,
+    xLabel: function (i) { return 'y' + rows[i].n; },
+    xTip: function (i) { return 'by year ' + rows[i].n; },
+    tip: $('#t-sunk')
+  });
+
+  renderSensitivity(s, p, sum);
+}
+
+function renderSensitivity(s, p, base) {
+  var cases = [
+    { l: 'Prices grow 2pp slower', m: function (q) { q.appreciation -= 0.02; } },
+    { l: 'Prices grow 2pp faster', m: function (q) { q.appreciation += 0.02; } },
+    { l: 'Portfolio earns 2pp less', m: function (q) { q.portfolioReturn -= 0.02; } },
+    { l: 'Portfolio earns 2pp more', m: function (q) { q.portfolioReturn += 0.02; } },
+    { l: 'Rent rises 2pp faster', m: function (q) { q.rentEscalation += 0.02; } },
+    { l: 'Loan 1pp cheaper', m: function (q) { q.rate = Math.max(0, q.rate - 0.01); } },
+    { l: 'You move on in ' + Math.max(2, Math.round(s.years / 2)) + ' years', m: function (q) { q.years = Math.max(2, Math.round(s.years / 2)); } },
+    { l: 'Old regime instead', m: function (q) { q.taxRegime = q.taxRegime === 'old' ? 'new' : 'old'; } }
+  ];
+  var out = cases.map(function (c) {
+    var q = {}; for (var k in p) q[k] = p[k];
+    c.m(q);
+    var r = R.simulate(q).rows;
+    return { l: c.l, gap: r[r.length - 1].diff };
+  });
+  var span = Math.max.apply(null, out.map(function (o) { return Math.abs(o.gap); }).concat([Math.abs(base.gap), 1]));
+  var GOOD = css('--s3'), CRIT = css('--crit');
+  $('#sens').innerHTML = out.map(function (o) {
+    var w = Math.min(50, Math.abs(o.gap) / span * 50);
+    var pos = o.gap >= 0, tone = pos ? GOOD : CRIT;
+    return '<div class="sensitem">' +
+      '<div class="sl">' + o.l + '</div>' +
+      '<div class="sensrow">' +
+        '<div class="track2"><div class="mid"></div>' +
+          '<i style="' + (pos ? 'left:50%' : 'right:50%') + ';width:' + w + '%;background:' + tone + '"></i>' +
+        '</div>' +
+        '<span class="v2" style="color:' + tone + '">' + (pos ? '+' : '−') + Kit.fmtShort(Math.abs(o.gap)) + '</span>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function miniTable(id, head, body) {
+  var h = '<table><thead><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>';
+  h += body.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('');
+  $('#' + id).innerHTML = h + '</tbody></table>';
+}
+
+/* ---------------- verdict ---------------- */
+function renderVerdict(s, p, sim, sum) {
+  var out = [], last = sum.last;
+
+  out.push({
+    sev: 0, ico: sum.buyWins ? '⌂' : '⌸', tone: sum.buyWins ? '--s2' : '--s1',
+    nm: sum.buyWins ? 'On these numbers, buy' : 'On these numbers, rent and invest the difference',
+    nt: sum.buyWins
+      ? 'Over ' + s.years + ' years buying ends ' + fmtShort(Math.abs(sum.gap)) + ' ahead' +
+        (sum.breakeven ? ', having caught up in year ' + sum.breakeven.n + '.' : '.')
+      : 'Over ' + s.years + ' years renting ends ' + fmtShort(Math.abs(sum.gap)) + ' ahead. The money not sunk into the down payment, duty and interiors compounds harder than the flat does.',
+    amt: 'Buy ' + fmtShort(last.nwBuy) + ' · Rent ' + fmtShort(last.nwRent)
+  });
+
+  if (sum.required != null && sum.required > p.appreciation) {
+    out.push({
+      sev: 1, ico: '↗', tone: '--crit',
+      nm: 'Buying needs ' + pct(sum.required, 1) + ' a year in price growth to break even',
+      nt: 'You assumed ' + pct(p.appreciation, 1) + '. That gap is the whole decision — everything else here is second order.',
+      amt: 'Every extra 1pp of growth moves the gap by roughly ' + fmtShort(Math.abs(sum.gap) / Math.max(0.5, Math.abs(sum.required - p.appreciation) * 100)) + '.'
+    });
+  } else if (sum.required == null) {
+    out.push({
+      sev: 1, ico: '↗', tone: '--crit',
+      nm: 'No realistic price growth makes buying win here',
+      nt: 'Even at 30% a year the gap does not close inside ' + s.years + ' years. Usually that means the rent is very low against the price, or the horizon is too short to absorb the duty.',
+      amt: ''
+    });
+  }
+
+  out.push({
+    sev: 2, ico: '⌗', tone: '--warn',
+    nm: fmtShort(sim.acquisitionCost) + ' of the purchase buys you nothing',
+    nt: 'Stamp duty, registration and brokerage are gone the moment you sign. At today\'s rent that is ' +
+        (sim.acquisitionCost / Math.max(1, s.rent)).toFixed(0) + ' months of living somewhere for free — and it is why a short stay almost never favours buying.',
+    amt: 'Selling later costs another ' + fmtShort(last.propValue * p.sellingCostPct) + ' at ' + pct(p.sellingCostPct, 1) + '.'
+  });
+
+  if (sim.rentalYield < 0.04) {
+    out.push({
+      sev: 2, ico: '%', tone: '--s1',
+      nm: 'A ' + pct(sim.rentalYield, 2) + ' rental yield is below what cash pays',
+      nt: 'The flat earns less in rent than an FD would on the same money. That is normal in Indian metros, and it means you are not buying an income — you are buying an appreciation bet with a mortgage on it.',
+      amt: 'It takes ' + sim.priceToRent.toFixed(0) + ' years of rent to equal the price.'
+    });
+  }
+
+  if (p.taxRegime === 'new') {
+    out.push({
+      sev: 3, ico: '⌗', tone: '--s3',
+      nm: 'The new regime gives you nothing back on the interest',
+      nt: 'Section 24(b) relief on a self-occupied home only exists under the old regime. On a loan this size that is real money — worth running your full tax position before deciding, not just this page.',
+      amt: 'At your ' + pct(p.marginalRate, 0) + ' marginal rate the ₹2 L cap would be worth up to ' + fmtShort(200000 * p.marginalRate) + ' a year.'
+    });
+  }
+
+  if (sum.outgoCrossover) {
+    out.push({
+      sev: 4, ico: '⇄', tone: '--s1',
+      nm: 'Rent overtakes the cost of owning in year ' + sum.outgoCrossover.n,
+      nt: 'From then on owning is the cheaper month-to-month. Note this is years ' +
+          (sum.breakeven ? 'before' : 'ahead of') + ' the point where owning is actually the better deal — cheaper monthly and richer overall are different questions.',
+      amt: 'Year ' + sum.outgoCrossover.n + ': ' + fmtShort(sum.outgoCrossover.ownMonthly) + ' owning vs ' + fmtShort(sum.outgoCrossover.rentMonthly) + ' renting.'
+    });
+  } else {
+    out.push({
+      sev: 4, ico: '⇄', tone: '--s1',
+      nm: 'Owning stays the more expensive month, throughout',
+      nt: 'Even at year ' + s.years + ', the EMI plus maintenance runs above the rent. Renting frees up ' +
+          fmtShort(Math.max(0, last.ownMonthly - last.rentMonthly)) + ' a month at that point — but only if it is actually invested.',
+      amt: ''
+    });
+  }
+
+  if (!p.sec54 && last.propValue * (1 - p.sellingCostPct) > sim.costBasis) {
+    var gain = last.propValue * (1 - p.sellingCostPct) - sim.costBasis;
+    out.push({
+      sev: 5, ico: '⌂', tone: '--s2',
+      nm: 'Selling at year ' + s.years + ' triggers about ' + fmtShort(gain * p.ltcgRate) + ' of capital-gains tax',
+      nt: 'Rolling the gain into another house under Section 54 removes it. Toggle that on if you would trade up rather than cash out — it changes the comparison.',
+      amt: 'Gain of ' + fmtShort(gain) + ' at ' + pct(p.ltcgRate, 1) + '.'
+    });
+  }
+
+  out.push({
+    sev: 6, ico: '◇', tone: '--ink-3',
+    nm: 'What this model cannot price',
+    nt: 'Security of tenure, not being asked to move, renovating what you like, and what a landlord market does to you at 60. Against that: the freedom to take a job in another city. If the gap above is small, these decide it, not the arithmetic.',
+    amt: ''
+  });
+
+  out.sort(function (a, b) { return a.sev - b.sev; });
+  var sev = ['Verdict', 'The crux', 'Worth knowing', 'Worth knowing', 'Worth knowing', 'Worth knowing', 'Beyond the maths'];
+  $('#findings').innerHTML = out.map(function (a) {
+    return '<div class="act">' +
+      '<span class="badge" style="background:var(' + a.tone + ');color:#fff">' + a.ico + '</span>' +
+      '<div class="bd"><div class="nm">' + a.nm +
+      '<span class="prio" style="background:var(' + a.tone + ')">' + (sev[a.sev] || '') + '</span></div>' +
+      '<div class="nt">' + a.nt + '</div>' +
+      (a.amt ? '<div class="amt">' + a.amt + '</div>' : '') + '</div></div>';
+  }).join('');
+
+  $('#verdictIntro').innerHTML = 'Over <b>' + s.years + ' years</b>, at ' + pct(p.appreciation, 1) +
+    ' price growth and ' + pct(p.portfolioReturn, 1) + ' on investments. Change the horizon and this page can flip — it is the input that matters most after price growth.';
+  $('#shieldNote').textContent = 'A ' + fmtShort(sim.loan) + ' loan over ' + s.tenureYears +
+    ' years. Shield sizes term cover so the family is not left with the EMI.';
+}
+
+/* ---------------- recompute ---------------- */
+var tmr = null;
+function recompute() {
+  clearTimeout(tmr);
+  tmr = setTimeout(function () {
+    var s = readUI();
+    applyConditionals(s);
+    var p = toParams(s);
+    var sim = R.simulate(p);
+    var sum = R.summary(p, sim);
+    LAST = { s: s, p: p, sim: sim, sum: sum };
+    hints(s, p, sim, sum);
+    if ($('#pg-compare').classList.contains('on')) renderCompare(s, p, sim, sum);
+    renderVerdict(s, p, sim, sum);
+    save();
+    publish(s, sim, sum);
+  }, 90);
+}
+
+/* ---------------- wiring ---------------- */
+Kit.initShell({
+  tool: 'roof',
+  resetKey: KEY,
+  onChange: function () { recompute(); },
+  onTheme: function () { if (LAST && $('#pg-compare').classList.contains('on')) renderCompare(LAST.s, LAST.p, LAST.sim, LAST.sum); },
+  onTab: function (t) { if (t === 'compare' && LAST) renderCompare(LAST.s, LAST.p, LAST.sim, LAST.sum); }
+});
+
+document.addEventListener('input', function (e) { if (e.target.classList.contains('inp') && e.target.id) recompute(); });
+$$('.sw input[type=checkbox]').forEach(function (c) { c.addEventListener('change', recompute); });
+$('#pullSuite').addEventListener('click', function () { pullFromSuite(false); recompute(); });
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-tbl]'); if (!b) return;
+  var t = $('#' + b.dataset.tbl); t.classList.toggle('on');
+  b.textContent = t.classList.contains('on') ? 'Hide numbers' : 'Show numbers';
+});
+var rt = null;
+window.addEventListener('resize', function () {
+  clearTimeout(rt);
+  rt = setTimeout(function () { if (LAST && $('#pg-compare').classList.contains('on')) renderCompare(LAST.s, LAST.p, LAST.sim, LAST.sum); }, 180);
+});
+
+/* ---------------- boot ---------------- */
+var had = load();
+renderFromSuite();
+if (!had) pullFromSuite(true);
+recompute();
+})();
+</script>
+</body>
+</html>

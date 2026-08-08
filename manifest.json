@@ -29,6 +29,13 @@
       "description": "Emergency fund, term life and health cover",
       "url": "./shield.html",
       "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Roof — rent vs buy",
+      "short_name": "Roof",
+      "description": "Rent or buy, compared as net worth",
+      "url": "./roof.html",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }

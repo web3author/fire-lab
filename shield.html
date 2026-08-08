@@ -41,15 +41,6 @@
 .brkrow .sw2{width:10px;height:10px;border-radius:3px;flex:none}
 .brkrow .v{margin-left:auto;font-weight:640;font-variant-numeric:tabular-nums}
 .brkrow.neg .v{color:var(--crit)}
-/* action list */
-.act{background:var(--surface-1);border:1px solid var(--hair);border-radius:14px;box-shadow:var(--shadow);padding:13px 14px;margin-bottom:10px;display:flex;gap:12px;align-items:flex-start}
-.act .badge{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:15px;flex:none;font-weight:700}
-.act .nm{font-size:14px;font-weight:660;letter-spacing:-.01em}
-.act .nt{font-size:12px;color:var(--ink-3);margin-top:3px;line-height:1.45}
-.act .amt{font-size:12.5px;color:var(--ink-2);margin-top:6px;font-variant-numeric:tabular-nums}
-.act .amt b{color:var(--ink-1);font-weight:660}
-.act.done{opacity:.62}
-.prio{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 6px;border-radius:5px;margin-left:7px;vertical-align:1px}
 /* ladder */
 .lad{display:flex;flex-direction:column;gap:7px;margin-top:9px}
 .ladrow{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:11px;background:var(--surface-2);border:1px solid var(--hair);font-size:12.5px}
@@ -73,7 +64,7 @@
 <section class="tabpage on" id="pg-cover">
 
   <div class="linkcard" id="fromFire" hidden>
-    <div class="lh"><span class="tag">FIRE Lab</span> <span id="fromFireTxt">Pulled from your plan</span></div>
+    <div class="lh"><span class="tag">Your plan</span> <span id="fromFireTxt">Read from the other tools</span></div>
     <div class="chips" id="fromFireChips"></div>
     <button class="addbtn" type="button" id="pullFire" style="margin-top:10px">Pull these into the fields below</button>
   </div>
@@ -720,7 +711,7 @@ function load() {
 ------------------------------------------------------------------------ */
 function renderFromFire() {
   var p = Kit.profile.get(), host = $('#fromFire');
-  if (!p || p.currentAge == null) { host.hidden = true; return null; }
+  if (!p || (p.currentAge == null && p.homeLoanOutstanding == null)) { host.hidden = true; return null; }
   host.hidden = false;
   var chips = [];
   if (p.currentAge) chips.push(['Age', p.currentAge]);
@@ -728,6 +719,8 @@ function renderFromFire() {
   if (p.corpusNow) chips.push(['Corpus today', fmtShort(p.corpusNow)]);
   if (p.fiAge) chips.push(['FI at', 'age ' + p.fiAge]);
   if (p.inflation) chips.push(['Inflation', p.inflation + '%']);
+  if (p.homeLoanOutstanding) chips.push(['Home loan', fmtShort(p.homeLoanOutstanding)]);
+  if (p.homeLoanEmi) chips.push(['EMI', fmtShort(p.homeLoanEmi) + '/mo']);
   $('#fromFireChips').innerHTML = chips.map(function (c) {
     return '<span class="chip"><span class="k">' + c[0] + '</span><span class="v">' + c[1] + '</span></span>';
   }).join('');
@@ -747,7 +740,11 @@ function pullFromFire(silent) {
   set('sPortfolioReturn', p.returnAccum);
   if (p.fiAge) set('hRetireAge', p.fiAge);
   if (p.currentAge) set('hEldest', p.currentAge + 3);
-  if (!silent) toast('Pulled from FIRE Lab');
+  /* Roof knows the home loan — it is the single largest thing term cover must clear. */
+  set('lLoans', p.homeLoanOutstanding);
+  set('lLoanYears', p.homeLoanYears);
+  if (p.homeLoanEmi) set('eEmi', p.homeLoanEmi);
+  if (!silent) toast('Pulled from your plan');
   return true;
 }
 
@@ -1023,10 +1020,10 @@ function renderActions(s, p, r) {
 
   var sev = ['Do first', 'Urgent', 'Soon', 'Worth doing', 'Worth doing', 'Consider', 'Consider'];
   $('#actList').innerHTML = out.map(function (a) {
-    var tag = a.done ? '' : '<span class="prio" style="background:var(' + a.tone + ');color:#fff">' + (sev[a.sev] || 'Consider') + '</span>';
+    var tag = a.done ? '' : '<span class="prio" style="background:var(' + a.tone + ')">' + (sev[a.sev] || 'Consider') + '</span>';
     return '<div class="act' + (a.done ? ' done' : '') + '">' +
       '<span class="badge" style="background:var(' + a.tone + ');color:#fff">' + (a.done ? '✓' : a.ico) + '</span>' +
-      '<div style="flex:1;min-width:0"><div class="nm">' + a.nm + tag + '</div>' +
+      '<div class="bd"><div class="nm">' + a.nm + tag + '</div>' +
       '<div class="nt">' + a.nt + '</div>' +
       (a.amt ? '<div class="amt">' + a.amt + '</div>' : '') + '</div></div>';
   }).join('');
