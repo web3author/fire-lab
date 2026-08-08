@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=5">
+<title>Loan — EMI, Prepayment &amp; Refinance</title>
+<meta name="description" content="Client-side loan lab for India: exact monthly amortisation, prepayment as tenure cut or EMI cut, prepay-vs-invest after Section 24(b), balance transfer break-even and floating-rate shocks.">
+<meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Loan">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d03b3b'/%3E%3Cpath d='M13 13 v38 h38' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M19 21 C 31 24, 38 43, 51 46' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="lib/kit.css">
+<script src="lib/kit.js"></script>
+<script src="lib/chart.js"></script>
+<style>
+/* ============ Loan only ============
+   Shared tokens and components live in lib/kit.css. What follows is used by
+   this page and nowhere else, so it stays here. */
+
+/* a prepayment: amount on one line, when it lands on the next */
+.prerow{grid-template-columns:1fr 1fr 38px;padding:8px;border:1px solid var(--hair);border-radius:12px;background:var(--surface-2)}
+.prerow .amt{grid-column:1 / 3}
+.prerow .del{grid-row:1;grid-column:3}
+@media(min-width:560px){
+  .prerow{grid-template-columns:1.3fr 1.1fr .9fr 38px}
+  .prerow .amt{grid-column:auto}
+  .prerow .del{grid-row:auto;grid-column:auto}
+}
+
+/* the headline verdict on the schedule tab */
+.verdict .big{font-size:38px;line-height:1.05;font-weight:720;letter-spacing:-.035em;margin:7px 0 3px}
+.verdict .sub2{font-size:13.5px;color:var(--ink-2)}
+.verdict .sub2 b{color:var(--ink-1);font-weight:640}
+
+/* two ways of taking the same prepayment, side by side */
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.duocol{background:var(--surface-1);border:1px solid var(--hair);border-radius:14px;box-shadow:var(--shadow);padding:13px}
+.duocol .h{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.duocol .n{font-size:21px;font-weight:700;letter-spacing:-.03em;margin-top:6px;font-variant-numeric:tabular-nums}
+.duocol .s{font-size:11.5px;color:var(--ink-3);margin-top:3px;line-height:1.35}
+.duocol.win{border-color:var(--s3);box-shadow:0 0 0 1px var(--s3),var(--shadow)}
+
+/* the shared priority chip breaks mid-label on a narrow screen; keep it whole */
+.act .prio{white-space:nowrap}
+
+/* key/value rows inside the refinance and shock cards */
+.kv{display:flex;align-items:baseline;gap:8px;font-size:12.5px;padding:7px 0;border-bottom:1px solid var(--hair)}
+.kv:last-child{border-bottom:0}
+.kv .k{color:var(--ink-2)}
+.kv .v{margin-left:auto;font-weight:650;font-variant-numeric:tabular-nums}
+.kv .v.bad{color:var(--crit)}
+.kv .v.good{color:var(--good-ink)}
+
+/* full amortisation table — same pattern as the projection table in index.html */
+.tbl-full{overflow:auto;border:1px solid var(--hair);border-radius:12px;background:var(--surface-1);box-shadow:var(--shadow);max-height:70vh}
+.tbl-full table{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl-full th{position:sticky;top:0;z-index:2;background:var(--surface-2);padding:9px 10px;text-align:right;font-weight:650;color:var(--ink-2);border-bottom:1px solid var(--hair)}
+.tbl-full td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--hair);color:var(--ink-2)}
+.tbl-full tr.pre td{background:var(--s3-soft)}
+.tbl-full tr.yr td{background:var(--plane);font-weight:640}
+.tbl-full th:first-child,.tbl-full td:first-child{text-align:left;position:sticky;left:0;background:var(--surface-1);font-weight:640;color:var(--ink-1)}
+.tbl-full tr.pre td:first-child{background:var(--s3-soft)}
+.tbl-full tr.yr td:first-child{background:var(--plane)}
+.tbl-full th:first-child{background:var(--surface-2);z-index:3}
+</style>
+</head>
+<body>
+
+<div class="appbar">
+  <div id="toolSwitch"></div>
+  <div class="spacer"></div>
+  <button class="ghostbtn" id="installBtn" hidden>Install</button>
+  <button class="iconbtn" id="themeBtn" title="Theme" aria-label="Toggle theme">◐</button>
+  <button class="iconbtn" id="resetBtn" title="Reset to defaults" aria-label="Reset">↺</button>
+</div>
+
+<main>
+<!-- ============================ LOAN ============================ -->
+<section class="tabpage on" id="pg-loan">
+
+  <div class="linkcard" id="fromSuite" hidden>
+    <div class="lh"><span class="tag">Your plan</span> <span>Read from the other tools</span></div>
+    <div class="chips" id="fromSuiteChips"></div>
+    <button class="addbtn" type="button" id="pullSuite" style="margin-top:10px">Pull these into the fields below</button>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:rgba(208,59,59,.12);color:var(--crit)">₹</span><h2>The loan<span class="sub"> · what you borrowed and on what terms</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row">
+        <label class="f"><span class="lb">Amount borrowed</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="principal" value="5000000" min="0" step="100000"></span>
+          <span class="hint" id="principalWords"></span>
+        </label>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb">Interest rate</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="rate" value="8.6" min="0" max="30" step="0.05"><span class="unit r">%</span></span>
+        </label>
+        <label class="f"><span class="lb">Tenure</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="numeric" id="tenureYears" value="20" min="1" max="35"><span class="unit r">yr</span></span>
+        </label>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb">First instalment in</span>
+          <select class="inp" id="startMonth">
+            <option value="1">January</option><option value="2">February</option><option value="3">March</option>
+            <option value="4">April</option><option value="5">May</option><option value="6">June</option>
+            <option value="7">July</option><option value="8">August</option><option value="9">September</option>
+            <option value="10">October</option><option value="11">November</option><option value="12">December</option>
+          </select>
+        </label>
+        <label class="f"><span class="lb">Year</span>
+          <input class="inp" type="number" inputmode="numeric" id="startYear" value="2026" min="1990" max="2100">
+        </label>
+      </div>
+      <p class="hint" id="emiWords"></p>
+    </div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s3-soft);color:var(--s3)">↓</span><h2>Paying it down faster<span class="sub"> · lump sums and a little extra</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <p class="grp-t">Lump-sum prepayments</p>
+      <div class="rowlist" id="preList"></div>
+      <button class="addbtn" type="button" id="addPre">+ Add a prepayment</button>
+
+      <div class="divider"></div>
+      <div class="row">
+        <label class="f"><span class="lb">Extra with every EMI</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="extraMonthly" value="5000" min="0" step="1000"></span>
+          <span class="hint">A standing instruction on top of the EMI. Small and relentless beats large and occasional, because it starts earlier.</span>
+        </label>
+      </div>
+
+      <div class="divider"></div>
+      <p class="grp-t">When you prepay, the bank asks you one question</p>
+      <div class="row"><div class="seg" id="prepayMode" data-seg>
+        <button type="button" data-v="tenure" aria-pressed="true">Cut the tenure</button>
+        <button type="button" data-v="emi" aria-pressed="false">Cut the EMI</button>
+      </div></div>
+      <p class="hint">Cutting the tenure keeps the instalment where it is and ends the loan sooner. Cutting the EMI keeps you paying to the original last date for a smaller amount. The two are not close — the Schedule tab prices the difference.</p>
+    </div>
+  </div>
+
+  <div class="card" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s1-soft);color:var(--s1)">⌗</span><h2>Tax, and what the money would earn instead<span class="sub"> · the honest comparison</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row"><div class="seg" id="taxRegime" data-seg>
+        <button type="button" data-v="new" aria-pressed="true">New regime</button>
+        <button type="button" data-v="old" aria-pressed="false">Old regime</button>
+      </div></div>
+      <div class="row"><span class="lb" style="display:block;font-size:12.5px;color:var(--ink-2);font-weight:560;margin-bottom:5px">What the property is</span>
+        <div class="seg" id="sec24" data-seg>
+          <button type="button" data-v="self" aria-pressed="true">Self-occupied</button>
+          <button type="button" data-v="letout" aria-pressed="false">Let out</button>
+          <button type="button" data-v="none" aria-pressed="false">Not a home loan</button>
+        </div>
+      </div>
+      <p class="hint" id="dedWords"></p>
+      <div class="row two">
+        <label class="f"><span class="lb">Your marginal tax rate</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="marginalRate" value="30" min="0" max="45" step="1"><span class="unit r">%</span></span>
+          <span class="hint">Including cess, if you want to be exact.</span>
+        </label>
+        <label class="f"><span class="lb">Your portfolio return</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="portfolioReturn" value="12" min="0" max="30" step="0.25"><span class="unit r">%</span></span>
+          <span class="hint">Before tax, what the same money would earn.</span>
+        </label>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb">Spare cash to deploy</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="spare" value="500000" min="0" step="50000"></span>
+          <span class="hint">The amount you are actually deciding about.</span>
+        </label>
+        <label class="f"><span class="lb">Capital-gains rate</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="ltcgRate" value="12.5" min="0" max="35" step="0.5"><span class="unit r">%</span></span>
+          <span class="hint">Charged on the gain when you finally sell.</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s2-soft);color:var(--s2)">⇄</span><h2>Moving the loan elsewhere<span class="sub"> · balance transfer</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row two">
+        <label class="f"><span class="lb">Rate on offer</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="newRate" value="8.1" min="0" max="30" step="0.05"><span class="unit r">%</span></span>
+        </label>
+        <label class="f"><span class="lb">Processing fee</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="feePct" value="0.35" min="0" max="5" step="0.05"><span class="unit r">%</span></span>
+          <span class="hint">Of the balance transferred.</span>
+        </label>
+      </div>
+      <div class="row">
+        <label class="f"><span class="lb">Legal, valuation, stamping and the rest</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="legalCost" value="15000" min="0" step="1000"></span>
+          <span class="hint">Everything you pay once, that does not come back if the rates converge again.</span>
+        </label>
+      </div>
+      <p class="hint" id="refiWords"></p>
+    </div>
+  </div>
+
+  <div class="note">
+    A floating-rate loan is a rate you do not control attached to a payment you cannot skip.
+    Everything below is computed month by month on the exact balance, not on an average.
+    It runs in your browser; nothing is sent anywhere.
+  </div>
+</section>
+
+<!-- ============================ SCHEDULE ============================ -->
+<section class="tabpage" id="pg-schedule">
+  <div class="hero" id="hero"></div>
+  <div class="tiles" id="tiles"></div>
+  <div class="tiles" id="tiles2"></div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s3-soft);color:var(--s3)">⇅</span><h2>The same prepayment, taken two ways<span class="sub"> · tenure or EMI</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="duo" id="duo"></div>
+      <p class="hint" id="duoNote"></p>
+    </div>
+  </div>
+
+  <div class="chartcard">
+    <h3>What you still owe</h3>
+    <p class="why">The gap between the two lines is money you no longer owe interest on. It widens for the rest of the loan, which is why the date of a prepayment matters as much as its size.</p>
+    <div class="legend" id="lg-bal"></div>
+    <div class="chartwrap"><svg class="plot" id="c-bal"></svg><div class="tip" id="t-bal"></div></div>
+  </div>
+
+  <div class="chartcard">
+    <h3>Where each year's payment actually goes</h3>
+    <p class="why">Early on almost the whole instalment is interest and the balance barely moves. That is not a quirk — it is the shape of every amortising loan, and it is the reason prepaying in year 2 is worth several times prepaying in year 15.</p>
+    <div class="legend" id="lg-split"></div>
+    <div class="chartwrap"><svg class="plot" id="c-split"></svg><div class="tip" id="t-split"></div></div>
+    <button class="tblbtn" data-tbl="tb-split" type="button">Show numbers</button>
+    <div class="minitbl" id="tb-split"></div>
+  </div>
+
+  <div class="chartcard">
+    <h3>Interest you never pay</h3>
+    <p class="why">The running difference between the two interest bills. It is small for a while and then it is not — the final figure is the whole saving.</p>
+    <div class="legend" id="lg-saved"></div>
+    <div class="chartwrap"><svg class="plot" id="c-saved"></svg><div class="tip" id="t-saved"></div></div>
+  </div>
+
+  <div class="chartcard">
+    <h3>Prepay, or invest the same money</h3>
+    <p class="why">Both paths spend identical cash every month. Where the lines cross is the return your portfolio has to beat, after capital-gains tax and after whatever the interest deduction is worth to you.</p>
+    <div class="legend" id="lg-vs"></div>
+    <div class="chartwrap"><svg class="plot" id="c-vs"></svg><div class="tip" id="t-vs"></div></div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s2-soft);color:var(--s2)">⇄</span><h2>If you moved the loan<span class="sub"> · balance transfer</span></h2><span class="chev">›</span></div>
+    <div class="card-b"><div id="refiBox"></div></div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:rgba(208,59,59,.12);color:var(--crit)">↑</span><h2>If the rate moves against you<span class="sub"> · floating means both ways</span></h2><span class="chev">›</span></div>
+    <div class="card-b"><div id="shockBox"></div>
+      <p class="hint" id="shockNote"></p>
+    </div>
+  </div>
+
+  <div class="filterbar" style="margin-top:2px">
+    <button class="pill" id="grainBtn" aria-pressed="false">Show year by year</button>
+    <span class="pill plain" id="rowCount"></span>
+  </div>
+  <div class="tbl-full" id="fullTable"></div>
+  <p class="hint" style="padding:10px 2px" id="tblNote"></p>
+</section>
+
+<!-- ============================ STRATEGY ============================ -->
+<section class="tabpage" id="pg-strategy">
+  <div class="note" id="stratIntro"></div>
+  <div id="stratList"></div>
+  <a class="xlink" href="./shield.html" style="margin-bottom:12px">
+    <span class="ic" style="background:var(--s3)"><svg viewBox="0 0 64 64"><path d="M32 7 L54 16 v17 c0 13-9.5 20.5-22 24.5 -12.5-4-22-11.5-22-24.5 V16z" fill="none" stroke="#fff" stroke-width="6" stroke-linejoin="round"/></svg></span>
+    <span class="tx"><span class="a">The balance is someone else's problem if you are not there</span><span class="b" id="shieldNote">Shield sizes term cover against the outstanding loan.</span></span>
+    <span class="go">›</span>
+  </a>
+  <a class="xlink" href="./index.html" style="margin-bottom:12px">
+    <span class="ic" style="background:var(--s1)"><svg viewBox="0 0 64 64"><path d="M12 48 L26 30 L38 38 L52 14" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <span class="tx"><span class="a">A cleared loan is a raise you give yourself</span><span class="b" id="fireNote">The EMI you stop paying is money the projection can invest.</span></span>
+    <span class="go">›</span>
+  </a>
+</section>
+</main>
+
+<nav class="tabbar" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="loan"><svg viewBox="0 0 24 24"><path d="M3 4v16h18"/><path d="M6 8h9M6 12h6"/></svg>Loan</button>
+  <button role="tab" aria-selected="false" data-tab="schedule"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-5 3 3 5-7"/></svg>Schedule</button>
+  <button role="tab" aria-selected="false" data-tab="strategy"><svg viewBox="0 0 24 24"><path d="M4 7h10M4 12h16M4 17h7"/><path d="M17 6l2 2 3-3.5"/></svg>Strategy</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<!-- ==========================================================================
+     Loan — client-side EMI, prepayment and refinance lab. No network. No deps.
+     Shared kit: lib/kit.css, lib/kit.js, lib/chart.js
+     ========================================================================== -->
+<script>
+/* ============================================================
+   Loan — amortisation engine (pure, no DOM)
+
+   Everything here runs on the exact balance, month by month. No averages,
+   no annualised shortcuts: on a loan the shape of the schedule is the whole
+   story, and an average hides it.
+
+     emiFor / emiForMonths   closed form, same as ROOF's
+     monthsFor               how long a given EMI takes to clear a balance
+     rateFor                 the rate implied by a principal, EMI and tenure
+     schedule                the month-by-month table, with prepayments
+     analyse                 both prepayment modes, tax, refinance, rate shocks
+   ============================================================ */
+(function (root) {
+  'use strict';
+
+  var M = 12;
+  var SEC24_CAP = 200000;      /* self-occupied interest deduction, per year */
+
+  /* P·r·(1+r)^n / ((1+r)^n − 1), with the 0% case handled separately. */
+  function emiForMonths(principal, annualRate, months) {
+    if (!(principal > 0) || !(months > 0)) return 0;
+    var r = annualRate / M;
+    if (r <= 0) return principal / months;
+    var f = Math.pow(1 + r, months);
+    return principal * r * f / (f - 1);
+  }
+  /* Same signature as ROOF.emiFor, so the two tools agree on any shared case. */
+  function emiFor(principal, annualRate, years) {
+    return emiForMonths(principal, annualRate, Math.round(years * M));
+  }
+
+  /* Months to clear `balance` paying `emi`. Fractional — round up to instalments.
+     A loan that runs exactly n months comes back as n ± 3e-14 from the logs, and
+     an unguarded Math.ceil on that turns a 240-month loan into 241. Snap first. */
+  function snap(v) {
+    var k = Math.round(v);
+    return Math.abs(v - k) < 1e-6 ? k : v;
+  }
+  function monthsFor(balance, annualRate, emi) {
+    if (!(balance > 0)) return 0;
+    if (!(emi > 0)) return Infinity;
+    var r = annualRate / M;
+    if (r <= 0) return snap(balance / emi);
+    if (emi <= balance * r * (1 + 1e-12)) return Infinity;   /* never repays */
+    return snap(-Math.log(1 - balance * r / emi) / Math.log(1 + r));
+  }
+
+  /* The rate a lender is charging, backed out of the three numbers on the
+     sanction letter. Bisection: EMI rises monotonically with the rate. */
+  function rateFor(principal, emi, months) {
+    if (!(principal > 0) || !(emi > 0) || !(months > 0)) return null;
+    if (emi * months <= principal) return 0;
+    var lo = 0, hi = 1;
+    if (emiForMonths(principal, hi, months) < emi) return null;
+    for (var i = 0; i < 80; i++) {
+      var mid = (lo + hi) / 2;
+      if (emiForMonths(principal, mid, months) < emi) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+
+  function addMonths(y, m, k) {
+    var t = y * M + (m - 1) + k;
+    return { y: Math.floor(t / M), m: (t % M) + 1 };
+  }
+
+  /* ---- the schedule -----------------------------------------------------
+     One row per instalment. Interest is charged on the opening balance;
+     whatever the instalment does not spend on interest reduces the balance.
+     A prepayment lands after that month's instalment.
+
+     mode 'tenure': the instalment never changes, the loan just ends earlier.
+     mode 'emi':    after every prepayment the instalment is recut so the loan
+                    still ends on the original date.
+  ------------------------------------------------------------------------ */
+  function schedule(p) {
+    var n = Math.max(1, Math.round(p.months));
+    var r = (p.rate || 0) / M;
+    var emi = p.emi > 0 ? p.emi : emiForMonths(p.principal, p.rate, n);
+    var emi0 = emi;
+    var bal = Math.max(0, p.principal || 0);
+
+    var lumps = {};
+    (p.prepays || []).forEach(function (g) {
+      var k = Math.round(g.month);
+      if (!(g.amount > 0) || !(k >= 1)) return;
+      lumps[k] = (lumps[k] || 0) + g.amount;
+    });
+    var extra = Math.max(0, p.extraMonthly || 0);
+
+    var rows = [], cumInt = 0, cumPrin = 0, cumPre = 0, m = 0;
+    var cap = n + 1200;                       /* only reachable if the EMI cannot cover interest */
+
+    while (bal > 0.005 && m < cap) {
+      m++;
+      var interest = bal * r;
+      /* The last instalment is whatever is left, not a full EMI. */
+      var pay = Math.min(bal + interest, emi);
+      var prin = pay - interest;
+      if (prin < 0) { prin = 0; pay = interest; }
+      if (prin > bal) prin = bal;
+      bal -= prin;
+
+      var pre = 0, lump = 0;
+      if (bal > 0.005) {
+        var want = (lumps[m] || 0) + extra;
+        pre = Math.min(bal, want);
+        /* Keep the one-off separate from the standing instruction, so the table
+           can mark the months a lump actually landed. */
+        lump = Math.min(lumps[m] || 0, pre);
+        bal -= pre;
+      }
+      if (bal < 0.005) bal = 0;               /* kill the float residue, not a real balance */
+
+      cumInt += interest; cumPrin += prin; cumPre += pre;
+      rows.push({
+        m: m, pay: pay, emiSet: emi, interest: interest, principal: prin, prepay: pre, lump: lump,
+        balance: bal, cumInt: cumInt, cumPrin: cumPrin, cumPre: cumPre, cumPaid: cumInt + cumPrin + cumPre
+      });
+
+      /* Only a lump sum triggers a recut, and only if that is what you asked for.
+         A standing extra payment is applied to principal and the instalment is
+         left alone — no lender re-cuts the EMI every month, and modelling it that
+         way drives the instalment to nothing by the end of the term. So in EMI
+         mode a recurring extra still shortens the loan; only lumps hold the date. */
+      if (bal > 0 && lump > 0 && p.mode === 'emi') {
+        var left = n - m;
+        emi = left > 0 ? emiForMonths(bal, p.rate, left) : bal * (1 + r);
+      }
+    }
+
+    return {
+      rows: rows, months: rows.length, n: n,
+      emi: emi0, emiLast: emi, principal: p.principal,
+      totalInterest: cumInt, totalPrincipal: cumPrin, totalPrepaid: cumPre,
+      totalPaid: cumInt + cumPrin + cumPre, repaid: cumPrin + cumPre
+    };
+  }
+
+  /* Twelve instalments to a row, from the first instalment — not calendar years. */
+  function byYear(sch, startY, startM) {
+    var out = [], i = 0;
+    while (i < sch.rows.length) {
+      var yInt = 0, yPrin = 0, yPre = 0, yPaid = 0, yLump = 0, end = 0, k = 0;
+      for (; k < M && i < sch.rows.length; k++, i++) {
+        var rr = sch.rows[i];
+        yInt += rr.interest; yPrin += rr.principal; yPre += rr.prepay; yLump += rr.lump;
+        yPaid += rr.pay + rr.prepay; end = rr.balance;
+      }
+      var d = addMonths(startY, startM, out.length * M);
+      out.push({
+        n: out.length + 1, year: d.y, month: d.m, months: k,
+        interest: yInt, principal: yPrin, prepay: yPre, lump: yLump, paid: yPaid, balance: end
+      });
+    }
+    return out;
+  }
+
+  /* ---- what the interest is actually worth off your tax bill -------------
+     Self-occupied: Section 24(b) is capped at ₹2 L of interest a year, and
+     under the new regime it does not exist at all. Let out: the interest is
+     deductible in full against the rental income (the ₹2 L limit there is on
+     setting a house-property loss against *other* heads, not on the claim).
+  ------------------------------------------------------------------------ */
+  function deductibleInterest(yearInterest, sec24, regime) {
+    if (!(yearInterest > 0) || sec24 === 'none') return 0;
+    if (sec24 === 'letout') return yearInterest;
+    return regime === 'old' ? Math.min(yearInterest, SEC24_CAP) : 0;
+  }
+
+  /* ---- prepay vs invest --------------------------------------------------
+     Two households, identical income and identical outgoings. One puts the
+     spare cash into the loan; the other buys the market with it. Whatever the
+     first household's smaller loan frees up each month, it invests. Both
+     collect whatever tax relief their own interest bill earns. At the end of
+     the original term both loans are clear, and we compare portfolios after
+     capital-gains tax.
+
+     Setup is independent of the return, so the sweep only redoes the pot.
+  ------------------------------------------------------------------------ */
+  function pvSetup(cfg) {
+    var L = Math.max(0, Math.min(cfg.lump, cfg.balance));
+    var N = Math.max(1, Math.round(cfg.months));
+    var base = schedule({ principal: cfg.balance, rate: cfg.rate, months: N, emi: cfg.emi, mode: 'tenure' });
+    var A = cfg.mode === 'emi'
+      /* same last date, smaller instalment */
+      ? schedule({ principal: cfg.balance - L, rate: cfg.rate, months: N, mode: 'tenure' })
+      /* same instalment, earlier last date */
+      : schedule({ principal: cfg.balance - L, rate: cfg.rate, months: N, emi: cfg.emi, mode: 'tenure' });
+
+    var d = [], yA = [], yB = [], ia = 0, ib = 0;
+    for (var m = 1; m <= N; m++) {
+      var pb = m <= base.rows.length ? base.rows[m - 1].pay : 0;
+      var pa = m <= A.rows.length ? A.rows[m - 1].pay : 0;
+      d.push(Math.max(0, pb - pa));
+      ia += m <= A.rows.length ? A.rows[m - 1].interest : 0;
+      ib += m <= base.rows.length ? base.rows[m - 1].interest : 0;
+      if (m % M === 0 || m === N) { yA.push(ia); yB.push(ib); ia = 0; ib = 0; }
+    }
+    return {
+      L: L, N: N, d: d, yA: yA, yB: yB, A: A, base: base,
+      interestSaved: base.totalInterest - A.totalInterest,
+      monthsSaved: base.rows.length - A.rows.length,
+      newEmi: A.emi
+    };
+  }
+
+  function pvAt(su, cfg, ret) {
+    var pm = Math.pow(1 + ret, 1 / M) - 1;
+    var potA = 0, basA = 0, potB = su.L, basB = su.L, yi = 0;
+    for (var m = 1; m <= su.N; m++) {
+      potA += potA * pm; potB += potB * pm;
+      if (su.d[m - 1] > 0) { potA += su.d[m - 1]; basA += su.d[m - 1]; }
+      if (m % M === 0 || m === su.N) {
+        var ra = deductibleInterest(su.yA[yi], cfg.sec24, cfg.regime) * cfg.marginal;
+        var rb = deductibleInterest(su.yB[yi], cfg.sec24, cfg.regime) * cfg.marginal;
+        yi++;
+        if (ra > 0) { potA += ra; basA += ra; }
+        if (rb > 0) { potB += rb; basB += rb; }
+      }
+    }
+    var netA = potA - Math.max(0, potA - basA) * cfg.ltcg;
+    var netB = potB - Math.max(0, potB - basB) * cfg.ltcg;
+    return { prepay: netA, invest: netB, gap: netA - netB };
+  }
+
+  /* The pre-tax portfolio return at which investing catches prepaying. */
+  function pvCrossover(su, cfg) {
+    if (!(su.L > 0)) return null;
+    if (pvAt(su, cfg, 0).gap < 0) return 0;          /* investing wins even at nothing */
+    if (pvAt(su, cfg, 0.5).gap > 0) return null;     /* prepaying wins at any sane return */
+    var lo = 0, hi = 0.5;
+    for (var i = 0; i < 44; i++) {
+      var mid = (lo + hi) / 2;
+      if (pvAt(su, cfg, mid).gap > 0) lo = mid; else hi = mid;
+    }
+    return (lo + hi) / 2;
+  }
+
+  /* ---- balance transfer --------------------------------------------------
+     Both loans run the same remaining term, so the monthly saving is level and
+     the break-even is exactly cost ÷ saving. The better move is usually to keep
+     paying the old instalment at the new rate, which is priced here too.
+  ------------------------------------------------------------------------ */
+  function refinance(cfg) {
+    var out = { possible: cfg.balance > 0 && cfg.months > 0 };
+    if (!out.possible) return out;
+    out.cost = cfg.balance * cfg.feePct + cfg.legal;
+    out.newEmi = emiForMonths(cfg.balance, cfg.newRate, cfg.months);
+    out.monthlySave = cfg.emi - out.newEmi;
+    out.breakEven = out.monthlySave > 0 ? Math.ceil(out.cost / out.monthlySave) : null;
+    out.totalSaved = out.monthlySave * cfg.months - out.cost;
+    out.oldInterest = cfg.emi * cfg.months - cfg.balance;
+    out.newInterest = out.newEmi * cfg.months - cfg.balance;
+    /* Option B: take the lower rate, keep the old instalment. */
+    var km = monthsFor(cfg.balance, cfg.newRate, cfg.emi);
+    out.keepEmiMonths = isFinite(km) ? Math.ceil(km) : null;
+    out.keepEmiSaved = out.keepEmiMonths != null ? cfg.months - out.keepEmiMonths : null;
+    out.keepEmiInterest = out.keepEmiMonths != null ? cfg.emi * km - cfg.balance : null;
+    out.worth = out.breakEven != null && out.breakEven < cfg.months;
+    return out;
+  }
+
+  /* ---- a floating rate that floats up ----------------------------------- */
+  function rateShock(cfg, bump) {
+    var nr = cfg.rate + bump;
+    var emi = emiForMonths(cfg.balance, nr, cfg.months);
+    var mo = monthsFor(cfg.balance, nr, cfg.emi);
+    return {
+      bump: bump, rate: nr,
+      emi: emi, emiDelta: emi - cfg.emi,
+      months: isFinite(mo) ? Math.ceil(mo) : null,
+      monthsDelta: isFinite(mo) ? Math.ceil(mo) - cfg.months : null,
+      /* Extra interest over the remaining term, holding the instalment. */
+      extraInterest: isFinite(mo) ? cfg.emi * mo - cfg.emi * cfg.months : null
+    };
+  }
+
+  /* ---- everything, in the order the page needs it ----------------------- */
+  function analyse(p) {
+    var n = Math.max(1, Math.round(p.years * M));
+
+    /* Prepayments arrive as calendar dates; the schedule wants instalment numbers. */
+    var prepays = (p.prepays || []).map(function (g) {
+      return { month: (g.year - p.startY) * M + (g.month - p.startM) + 1, amount: g.amount };
+    }).filter(function (g) { return g.amount > 0 && g.month >= 1; });
+
+    var base = schedule({ principal: p.principal, rate: p.rate, months: n, mode: 'tenure' });
+    var tenureRun = schedule({ principal: p.principal, rate: p.rate, months: n, mode: 'tenure', prepays: prepays, extraMonthly: p.extraMonthly });
+    var emiRun = schedule({ principal: p.principal, rate: p.rate, months: n, mode: 'emi', prepays: prepays, extraMonthly: p.extraMonthly });
+    var plan = p.mode === 'emi' ? emiRun : tenureRun;
+    var hasPrepay = plan.totalPrepaid > 0.5;
+
+    var yBase = byYear(base, p.startY, p.startM);
+    var yPlan = byYear(plan, p.startY, p.startM);
+
+    /* Deductibility-adjusted rate. The share of interest that gets relief is
+       small early on (a big loan blows past ₹2 L) and 100% at the end, so a
+       single headline number has to be weighted by the interest itself. */
+    var dedSum = 0, intSum = 0;
+    yPlan.forEach(function (y) {
+      dedSum += deductibleInterest(y.interest, p.sec24, p.regime);
+      intSum += y.interest;
+    });
+    var dedShare = intSum > 0 ? dedSum / intSum : 0;
+    var relief = dedSum * p.marginal;
+    var effRate = p.rate * (1 - p.marginal * dedShare);
+    var y1 = yPlan[0] ? yPlan[0].interest : 0;
+    var y1Share = y1 > 0 ? deductibleInterest(y1, p.sec24, p.regime) / y1 : 0;
+    var effRateY1 = p.rate * (1 - p.marginal * y1Share);
+
+    /* Where the loan stands today. Prepayments already made count; ones still
+       ahead do not, so the refinance and shock numbers below are the position
+       of somebody who from here on just pays the instalment. */
+    var today = p.today || new Date();
+    var elapsed = (today.getFullYear() - p.startY) * M + (today.getMonth() + 1 - p.startM);
+    elapsed = Math.max(0, Math.min(plan.months, elapsed));
+    var balNow = elapsed <= 0 ? p.principal : plan.rows[elapsed - 1].balance;
+    var emiNow = elapsed <= 0 ? plan.emi
+      : (plan.rows[elapsed] ? plan.rows[elapsed].emiSet : plan.emiLast);
+    var leftRaw = monthsFor(balNow, p.rate, emiNow);
+    var monthsLeft = isFinite(leftRaw) ? Math.ceil(leftRaw) : 0;
+
+    var pos = { elapsed: elapsed, balance: balNow, emi: emiNow, monthsLeft: monthsLeft };
+
+    var cfg = {
+      balance: balNow, rate: p.rate, emi: emiNow, months: monthsLeft, mode: p.mode,
+      lump: p.spare, ltcg: p.ltcg, marginal: p.marginal, sec24: p.sec24, regime: p.regime
+    };
+    var su = balNow > 0 && monthsLeft > 0 ? pvSetup(cfg) : null;
+    var pv = null;
+    if (su) {
+      var cross = pvCrossover(su, cfg);
+      /* Compounded over twenty years, a 0–20% sweep puts the invest curve two
+         orders of magnitude above the prepay one and squashes the crossing —
+         the only thing the chart is for — into the bottom pixel. Sweep a band
+         around whichever matters instead: the crossover and your own assumption. */
+      var anchor = cross != null ? cross : p.portfolioReturn;
+      var lo = Math.max(0, Math.min(anchor, p.portfolioReturn) - 0.03);
+      var hi = Math.max(anchor, p.portfolioReturn) + 0.03;
+      if (hi - lo < 0.09) { var mid = (lo + hi) / 2; lo = Math.max(0, mid - 0.045); hi = lo + 0.09; }
+      var steps = 40, sweep = [];
+      for (var i = 0; i <= steps; i++) {
+        var rr = lo + (hi - lo) * i / steps;
+        var q = pvAt(su, cfg, rr);
+        sweep.push({ r: rr, prepay: q.prepay, invest: q.invest });
+      }
+      /* Nearest sample to a given return — the page hangs markers off these. */
+      function idxOf(r) {
+        if (r == null || hi <= lo) return null;
+        var k = Math.round((r - lo) / (hi - lo) * steps);
+        return k >= 0 && k <= steps ? k : null;
+      }
+      pv = {
+        setup: su, at: pvAt(su, cfg, p.portfolioReturn), crossover: cross,
+        sweep: sweep, sweepLo: lo, sweepHi: hi,
+        crossIdx: idxOf(cross), assumeIdx: idxOf(p.portfolioReturn)
+      };
+    }
+
+    var refi = refinance({
+      balance: balNow, rate: p.rate, emi: emiNow, months: monthsLeft,
+      newRate: p.newRate, feePct: p.feePct, legal: p.legal
+    });
+    var shocks = balNow > 0 && monthsLeft > 0
+      ? [0.01, 0.02].map(function (b) { return rateShock({ balance: balNow, rate: p.rate, emi: emiNow, months: monthsLeft }, b); })
+      : [];
+
+    var end = addMonths(p.startY, p.startM, plan.months - 1);
+    var endBase = addMonths(p.startY, p.startM, base.months - 1);
+
+    return {
+      n: n, prepays: prepays, hasPrepay: hasPrepay,
+      base: base, plan: plan, tenureRun: tenureRun, emiRun: emiRun,
+      yBase: yBase, yPlan: yPlan,
+      interestSaved: base.totalInterest - plan.totalInterest,
+      monthsSaved: base.months - plan.months,
+      modeGap: emiRun.totalInterest - tenureRun.totalInterest,
+      payoff: end, payoffBase: endBase,
+      dedShare: dedShare, relief: relief, effRate: effRate, effRateY1: effRateY1,
+      pos: pos, pv: pv, refi: refi, shocks: shocks,
+      interestPerRupee: p.principal > 0 ? plan.totalInterest / p.principal : 0
+    };
+  }
+
+  root.LOAN = {
+    emiFor: emiFor, emiForMonths: emiForMonths, monthsFor: monthsFor, rateFor: rateFor,
+    schedule: schedule, byYear: byYear, addMonths: addMonths,
+    deductibleInterest: deductibleInterest,
+    pvSetup: pvSetup, pvAt: pvAt, pvCrossover: pvCrossover,
+    refinance: refinance, rateShock: rateShock, analyse: analyse,
+    SEC24_CAP: SEC24_CAP
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script>
+(function () {
+'use strict';
+var Kit = window.Kit, Viz = window.Viz, L = window.LOAN;
+var Store = Kit.Store, KEY = 'firelab.emi.v1';
+var drawChart = Viz.drawChart, legend = Viz.legend;
+var fmtShort = Kit.fmtShort, pct = Kit.pct, words = Kit.words, css = Kit.css, toast = Kit.toast;
+var $ = Kit.$, $$ = Kit.$$;
+
+var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+var NOW = new Date();
+var DEFAULTS = {
+  prepays: [{ amount: 500000, month: NOW.getMonth() + 1, year: NOW.getFullYear() + 3 }]
+};
+var state = { prepays: [] };
+var view = { grain: 'month' };
+var LAST = null;
+
+function dt(d) { return MON[d.m - 1] + ' ' + d.y; }
+function moWords(k) {
+  if (k == null) return '—';
+  var y = Math.floor(k / 12), m = k % 12;
+  if (y <= 0) return m + ' month' + (m === 1 ? '' : 's');
+  if (m === 0) return y + ' year' + (y === 1 ? '' : 's');
+  return y + 'y ' + m + 'm';
+}
+
+/* ---------------- dynamic prepayment list ---------------- */
+function buildPrepays() {
+  var host = $('#preList'), arr = state.prepays;
+  host.innerHTML = '';
+  arr.forEach(function (item, idx) {
+    var d = document.createElement('div');
+    d.className = 'rowitem prerow';
+    d.innerHTML =
+      '<span class="wrap amt"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" data-k="amount" placeholder="Amount"></span>' +
+      '<select class="inp" data-k="month">' +
+        MON.map(function (m, i) { return '<option value="' + (i + 1) + '">' + m + '</option>'; }).join('') +
+      '</select>' +
+      '<input class="inp" type="number" inputmode="numeric" data-k="year" placeholder="Year" min="1990" max="2100">' +
+      '<button class="del" type="button" title="Remove">×</button>';
+    d.querySelector('[data-k="amount"]').value = item.amount;
+    d.querySelector('[data-k="month"]').value = item.month;
+    d.querySelector('[data-k="year"]').value = item.year;
+    $$('input,select', d).forEach(function (inp) {
+      inp.addEventListener('input', function () { item[inp.dataset.k] = +inp.value || 0; recompute(); });
+      inp.addEventListener('change', function () { item[inp.dataset.k] = +inp.value || 0; recompute(); });
+    });
+    d.querySelector('.del').addEventListener('click', function () { arr.splice(idx, 1); buildPrepays(); recompute(); });
+    host.appendChild(d);
+  });
+  if (!arr.length) host.innerHTML = '<p class="hint" style="margin:0">None planned. The extra with every EMI below still counts.</p>';
+}
+
+/* ---------------- read UI ---------------- */
+function readUI() {
+  var s = { seg: {}, chk: {} };
+  $$('.inp[id]').forEach(function (e) { s[e.id] = +e.value || 0; });
+  $$('[data-seg]').forEach(function (g) {
+    var on = $('[aria-pressed="true"]', g);
+    s.seg[g.id] = on ? on.dataset.v : g.querySelector('button').dataset.v;
+  });
+  $$('.sw input[type=checkbox]').forEach(function (c) { s.chk[c.id] = c.checked; });
+  s.prepays = state.prepays;
+  return s;
+}
+
+function toParams(s) {
+  return {
+    principal: s.principal, rate: s.rate / 100, years: Math.max(1, s.tenureYears),
+    startY: s.startYear, startM: s.startMonth || 1,
+    prepays: s.prepays.map(function (g) { return { amount: g.amount, month: g.month, year: g.year }; }),
+    extraMonthly: s.extraMonthly, mode: s.seg.prepayMode,
+    marginal: s.marginalRate / 100, sec24: s.seg.sec24, regime: s.seg.taxRegime,
+    portfolioReturn: s.portfolioReturn / 100, ltcg: s.ltcgRate / 100, spare: s.spare,
+    newRate: s.newRate / 100, feePct: s.feePct / 100, legal: s.legalCost,
+    today: NOW
+  };
+}
+
+function applyConditionals(s) {
+  $$('[data-when]').forEach(function (e) {
+    var p = e.dataset.when.split('='), k = p[0], v = p[1], on;
+    if (s.seg[k] !== undefined) on = s.seg[k] === v;
+    else if (s.chk[k] !== undefined) on = s.chk[k] === (v === '1');
+    else on = true;
+    e.style.display = on ? '' : 'none';
+  });
+}
+
+/* ---------------- persistence ---------------- */
+function save() {
+  var d = { v: 1, fields: {}, seg: {}, chk: {}, prepays: state.prepays };
+  $$('.inp[id]').forEach(function (e) { d.fields[e.id] = e.value; });
+  $$('[data-seg]').forEach(function (g) { var on = $('[aria-pressed="true"]', g); d.seg[g.id] = on ? on.dataset.v : null; });
+  $$('.sw input[type=checkbox]').forEach(function (c) { d.chk[c.id] = c.checked; });
+  Store.set(KEY, JSON.stringify(d));
+}
+function load() {
+  state.prepays = DEFAULTS.prepays.map(function (g) { return { amount: g.amount, month: g.month, year: g.year }; });
+  $('#startMonth').value = NOW.getMonth() + 1;
+  $('#startYear').value = NOW.getFullYear();
+  var raw = Store.get(KEY);
+  if (!raw) return false;
+  try {
+    var d = JSON.parse(raw);
+    Object.keys(d.fields || {}).forEach(function (k) { var e = $('#' + k); if (e) e.value = d.fields[k]; });
+    Object.keys(d.seg || {}).forEach(function (k) {
+      var g = $('#' + k); if (!g || !d.seg[k]) return;
+      $$('button', g).forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === d.seg[k]); });
+    });
+    Object.keys(d.chk || {}).forEach(function (k) { var e = $('#' + k); if (e) e.checked = !!d.chk[k]; });
+    if (d.prepays) state.prepays = d.prepays;
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ---------------- handoff -----------------------------------------------
+   Roof knows the loan it just talked you into; FIRE Lab knows what your
+   money earns. Read both, publish back the position as it stands so Shield
+   sizes cover against the balance you actually owe, not the sanction amount.
+------------------------------------------------------------------------- */
+function renderFromSuite() {
+  var p = Kit.profile.get(), host = $('#fromSuite');
+  if (!p || (p.homeLoanOutstanding == null && p.returnAccum == null && p.inflation == null)) { host.hidden = true; return; }
+  host.hidden = false;
+  var chips = [];
+  if (p.homeLoanOutstanding) chips.push(['Home loan', fmtShort(p.homeLoanOutstanding)]);
+  if (p.homeLoanYears) chips.push(['Tenure', p.homeLoanYears + ' yr']);
+  if (p.homeLoanEmi) chips.push(['EMI', fmtShort(p.homeLoanEmi) + '/mo']);
+  if (p.homeLoanOutstanding && p.homeLoanYears && p.homeLoanEmi) {
+    var r = L.rateFor(p.homeLoanOutstanding, p.homeLoanEmi, p.homeLoanYears * 12);
+    if (r != null) chips.push(['Implied rate', pct(r, 2)]);
+  }
+  if (p.returnAccum) chips.push(['Portfolio return', p.returnAccum + '%']);
+  if (p.inflation) chips.push(['Inflation', p.inflation + '%']);
+  $('#fromSuiteChips').innerHTML = chips.map(function (c) {
+    return '<span class="chip"><span class="k">' + c[0] + '</span><span class="v">' + c[1] + '</span></span>';
+  }).join('');
+}
+
+function pullFromSuite(silent) {
+  var p = Kit.profile.get();
+  if (!p) return false;
+  function set(id, v) { var e = $('#' + id); if (e && v != null && isFinite(v) && v > 0) e.value = v; }
+  set('principal', p.homeLoanOutstanding);
+  set('tenureYears', p.homeLoanYears);
+  set('portfolioReturn', p.returnAccum);
+  /* Three numbers off the sanction letter pin the rate down exactly. */
+  if (p.homeLoanOutstanding > 0 && p.homeLoanYears > 0 && p.homeLoanEmi > 0) {
+    var r = L.rateFor(p.homeLoanOutstanding, p.homeLoanEmi, p.homeLoanYears * 12);
+    if (r != null && r > 0) $('#rate').value = (r * 100).toFixed(2);
+  }
+  if (!silent) toast('Pulled from your plan');
+  return true;
+}
+
+function publish(a) {
+  Kit.profile.patch('emi', {
+    homeLoanOutstanding: Math.round(a.pos.balance),
+    homeLoanEmi: Math.round(a.pos.emi),
+    homeLoanMonthsLeft: a.pos.monthsLeft,
+    homeLoanYears: Math.max(1, Math.round(a.pos.monthsLeft / 12)),
+    homeLoanInterestTotal: Math.round(a.plan.totalInterest)
+  });
+}
+
+/* ---------------- hints on the input page ---------------- */
+function hints(s, p, a) {
+  $('#principalWords').textContent = '≈ ' + words(s.principal) + ' rupees.';
+
+  var base = a.base;
+  $('#emiWords').innerHTML =
+    'EMI of <b>' + fmtShort(base.emi) + '</b>, first paid ' + MON[p.startM - 1] + ' ' + p.startY +
+    ', last ' + dt(a.payoffBase) + '. Untouched, the loan costs <b>' + fmtShort(base.totalInterest) +
+    '</b> in interest — ' + pct(base.totalInterest / Math.max(1, s.principal), 0) +
+    ' of what you borrowed, on top of repaying it.';
+
+  var capTxt = fmtShort(L.SEC24_CAP);
+  $('#dedWords').innerHTML =
+    p.sec24 === 'none'
+      ? 'No interest deduction, so the rate you pay is the rate that matters: <b>' + pct(p.rate, 2) + '</b>.'
+    : p.sec24 === 'letout'
+      ? 'Let out, so the whole interest bill is deductible against the rent. That drops the real cost of the loan to about <b>' + pct(a.effRate, 2) +
+        '</b>. A loss beyond ' + capTxt + ' a year cannot be set against salary — it carries forward eight years instead.'
+    : p.regime === 'new'
+      ? 'On the new regime a self-occupied home gets <b>nothing</b> under Section 24(b). The loan costs you the full <b>' + pct(p.rate, 2) + '</b>.'
+      : 'Self-occupied on the old regime: interest is deductible up to <b>' + capTxt + ' a year</b>. Year one you pay ' +
+        fmtShort(a.yPlan[0] ? a.yPlan[0].interest : 0) + ' of interest, so ' +
+        (a.yPlan[0] && a.yPlan[0].interest > L.SEC24_CAP
+          ? 'the cap bites and only ' + pct(L.SEC24_CAP / a.yPlan[0].interest, 0) + ' of it counts'
+          : 'all of it counts') +
+        '. Across the loan the relief is worth about <b>' + fmtShort(a.relief) + '</b>, an effective rate of <b>' + pct(a.effRate, 2) + '</b>.';
+
+  var rf = a.refi;
+  $('#refiWords').innerHTML = !rf.possible
+    ? 'Nothing left to transfer.'
+    : rf.breakEven == null
+      ? 'At ' + pct(p.newRate, 2) + ' the instalment would not fall, so there is nothing to recover the ' + fmtShort(rf.cost) + ' of costs with.'
+      : 'Moving ' + fmtShort(a.pos.balance) + ' costs <b>' + fmtShort(rf.cost) + '</b> and saves <b>' + fmtShort(rf.monthlySave) +
+        '</b> a month. You are square after <b>' + rf.breakEven + ' month' + (rf.breakEven === 1 ? '' : 's') + '</b>' +
+        (rf.worth ? ', with ' + moWords(a.pos.monthsLeft - rf.breakEven) + ' of the term still to run.' : ', which is longer than the loan has left.');
+}
+
+/* ---------------- schedule tab ---------------- */
+function renderSchedule(s, p, a) {
+  var C1 = css('--s1'), C2 = css('--s2'), C3 = css('--s3'), CRIT = css('--crit'), WARN = css('--warn'), INK3 = css('--ink-3');
+  var plan = a.plan, base = a.base;
+
+  /* ---- hero ---- */
+  var hero = $('#hero');
+  hero.className = 'hero ' + (a.hasPrepay ? 'ok' : '');
+  var head = a.hasPrepay
+    ? (p.mode === 'tenure' && a.monthsSaved > 0
+        ? 'Clear ' + moWords(a.monthsSaved) + ' early'
+        : 'Interest down ' + fmtShort(a.interestSaved))
+    : fmtShort(base.totalInterest) + ' of interest';
+  hero.innerHTML =
+    '<div class="kicker">' + fmtShort(p.principal) + ' at ' + pct(p.rate, 2) + ' over ' + p.years + ' years</div>' +
+    '<div class="verdict">' +
+      '<div class="big">' + head + '</div>' +
+      '<div class="sub2">' +
+        (a.hasPrepay
+          ? 'Putting in ' + fmtShort(plan.totalPrepaid) + ' takes <b>' + fmtShort(a.interestSaved) +
+            '</b> off the interest bill and finishes the loan in ' + dt(a.payoff) + ' instead of ' + dt(a.payoffBase) + '. ' +
+            'Every rupee of prepayment buys <b>' + (a.interestSaved / Math.max(1, plan.totalPrepaid)).toFixed(2) +
+            '</b> of interest you never pay.'
+          : 'Over ' + p.years + ' years you repay ' + fmtShort(base.totalPaid) + ' on a ' + fmtShort(p.principal) +
+            ' loan. Add a prepayment above and this page will price it.') +
+      '</div>' +
+    '</div>';
+
+  /* ---- tiles ---- */
+  var tiles = [
+    { t: 'EMI', v: fmtShort(plan.emi), d: p.mode === 'emi' && a.hasPrepay ? 'falls to ' + fmtShort(plan.emiLast) : 'fixed for the term' },
+    { t: 'Interest you pay', v: fmtShort(plan.totalInterest), d: pct(a.interestPerRupee, 0) + ' of the principal' },
+    { t: 'Interest saved', v: a.interestSaved > 1 ? fmtShort(a.interestSaved) : '—', d: a.hasPrepay ? 'against paying the EMI only' : 'no prepayment set' },
+    { t: 'Loan cleared', v: dt(a.payoff), d: a.monthsSaved > 0 ? moWords(a.monthsSaved) + ' early' : 'full term' }
+  ];
+  $('#tiles').innerHTML = tiles.map(function (x) {
+    return '<div class="tile"><div class="t">' + x.t + '</div><div class="v">' + x.v + '</div><div class="d">' + x.d + '</div></div>';
+  }).join('');
+
+  var sh = a.shocks[1];
+  var tiles2 = [
+    { t: 'Owed today', v: fmtShort(a.pos.balance), d: a.pos.elapsed > 0 ? moWords(a.pos.elapsed) + ' in' : 'not drawn down yet' },
+    { t: 'Left to run', v: moWords(a.pos.monthsLeft), d: 'at ' + fmtShort(a.pos.emi) + ' a month' },
+    { t: 'Effective rate', v: pct(a.effRate, 2), d: a.dedShare > 0 ? pct(a.dedShare, 0) + ' of interest deductible' : 'no deduction available' },
+    { t: 'If rates rise 2pp', v: sh ? (p.mode === 'emi' ? '+' + fmtShort(sh.emiDelta) + '/mo' : (sh.monthsDelta != null ? '+' + moWords(sh.monthsDelta) : 'never clears')) : '—',
+      d: !sh ? ''
+        : p.mode === 'emi' ? 'EMI at ' + pct(sh.rate, 2)
+        : sh.monthsDelta != null ? 'longer, at the same EMI'
+        : 'this EMI would not cover the interest' }
+  ];
+  $('#tiles2').innerHTML = tiles2.map(function (x) {
+    return '<div class="tile"><div class="t">' + x.t + '</div><div class="v">' + x.v + '</div><div class="d">' + x.d + '</div></div>';
+  }).join('');
+
+  /* ---- tenure vs EMI ---- */
+  var tr = a.tenureRun, er = a.emiRun;
+  var trEnd = L.addMonths(p.startY, p.startM, tr.months - 1);
+  var erEnd = L.addMonths(p.startY, p.startM, er.months - 1);
+  $('#duo').innerHTML =
+    '<div class="duocol' + (p.mode === 'tenure' ? ' win' : '') + '">' +
+      '<div class="h">Cut the tenure</div>' +
+      '<div class="n">' + fmtShort(tr.totalInterest) + '</div>' +
+      '<div class="s">interest · EMI stays ' + fmtShort(tr.emi) + ' · done ' + dt(trEnd) + '</div>' +
+    '</div>' +
+    '<div class="duocol' + (p.mode === 'emi' ? ' win' : '') + '">' +
+      '<div class="h">Cut the EMI</div>' +
+      '<div class="n">' + fmtShort(er.totalInterest) + '</div>' +
+      '<div class="s">interest · EMI ' + (er.emiLast < er.emi - 1 ? 'falls to ' + fmtShort(er.emiLast) : 'stays ' + fmtShort(er.emi)) +
+        ' · done ' + dt(erEnd) + '</div>' +
+    '</div>';
+  $('#duoNote').innerHTML = !a.hasPrepay
+    ? 'Add a prepayment and this becomes a real choice. Until then both columns are the same loan.'
+    : 'The same ' + fmtShort(plan.totalPrepaid) + ' costs <b>' + fmtShort(Math.abs(a.modeGap)) +
+      '</b> more taken as a smaller EMI, because the balance stays outstanding longer and keeps earning the bank interest. ' +
+      'Banks default to cutting the EMI and most people accept it — say tenure, in writing, each time. ' +
+      'Cutting the EMI is only the right answer if the lower instalment is what makes the loan survivable.' +
+      (p.extraMonthly > 0
+        ? ' Note the ' + fmtShort(p.extraMonthly) + ' standing instruction is treated as principal either way: a recut is something you have to ask for after a lump sum, so the right-hand column still ends before ' + dt(a.payoffBase) + '.'
+        : '');
+
+  /* ---- balance, with and without ---- */
+  var n = Math.max(base.months, plan.months);
+  var mx = []; for (var i = 0; i < n; i++) mx.push(i);
+  function pad(rows, key) {
+    var out = [];
+    for (var k = 0; k < n; k++) out.push(k < rows.length ? rows[k][key] : 0);
+    return out;
+  }
+  var balSeries = [
+    { name: 'Paying the EMI only', color: C2, type: 'line', dash: true, values: pad(base.rows, 'balance') },
+    { name: 'With your plan', color: C3, type: 'area', opacity: .16, values: pad(plan.rows, 'balance'), endLabel: false }
+  ];
+  legend($('#lg-bal'), balSeries);
+  drawChart($('#c-bal'), {
+    x: mx, series: balSeries, height: 250,
+    xLabel: function (i) { return 'y' + (Math.floor(i / 12) + 1); },
+    xTip: function (i) { var d = L.addMonths(p.startY, p.startM, i); return 'instalment ' + (i + 1) + '  ·  ' + dt(d); },
+    tip: $('#t-bal'),
+    markers: a.monthsSaved > 0 ? [{ i: plan.months - 1, label: 'cleared ' + dt(a.payoff), color: C3 }] : [],
+    extraTip: function (i) {
+      var b = i < base.rows.length ? base.rows[i].balance : 0;
+      var q = i < plan.rows.length ? plan.rows[i].balance : 0;
+      return '<div class="tr" style="border-top:1px solid var(--hair);margin-top:5px;padding-top:5px">Less owed<b>' + fmtShort(b - q) + '</b></div>';
+    }
+  });
+
+  /* ---- the split, year by year ---- */
+  var yp = a.yPlan;
+  var splitSeries = [
+    { name: 'Interest', color: CRIT, type: 'stack', sq: true, values: yp.map(function (y) { return y.interest; }) },
+    { name: 'Principal', color: C1, type: 'stack', sq: true, values: yp.map(function (y) { return y.principal; }) },
+    { name: 'Prepayment', color: C3, type: 'stack', sq: true, values: yp.map(function (y) { return y.prepay; }) }
+  ];
+  legend($('#lg-split'), splitSeries);
+  drawChart($('#c-split'), {
+    x: yp, series: splitSeries, height: 230,
+    xLabel: function (i) { return 'y' + yp[i].n; },
+    xTip: function (i) { return 'year ' + yp[i].n + '  ·  ' + yp[i].year; },
+    tip: $('#t-split'),
+    extraTip: function (i) {
+      var y = yp[i], tot = y.interest + y.principal;
+      return '<div class="tr" style="border-top:1px solid var(--hair);margin-top:5px;padding-top:5px">Interest share of the EMI<b>' +
+        (tot > 0 ? pct(y.interest / tot, 0) : '—') + '</b></div>';
+    }
+  });
+  miniTable('tb-split', ['Year', 'Interest', 'Principal', 'Prepaid', 'Owed at year end'], yp.map(function (y) {
+    return [y.n + ' · ' + y.year, fmtShort(y.interest), fmtShort(y.principal), y.prepay > 0 ? fmtShort(y.prepay) : '—', fmtShort(y.balance)];
+  }));
+
+  /* ---- interest saved, cumulatively ---- */
+  var savedVals = [];
+  for (var j = 0; j < n; j++) {
+    var cb = j < base.rows.length ? base.rows[j].cumInt : base.totalInterest;
+    var cp = j < plan.rows.length ? plan.rows[j].cumInt : plan.totalInterest;
+    savedVals.push(cb - cp);
+  }
+  var savedSeries = [{ name: 'Interest saved so far', color: C3, type: 'area', opacity: .2, values: savedVals, endLabel: true }];
+  legend($('#lg-saved'), savedSeries);
+  drawChart($('#c-saved'), {
+    x: mx, series: savedSeries, height: 210,
+    xLabel: function (i) { return 'y' + (Math.floor(i / 12) + 1); },
+    xTip: function (i) { var d = L.addMonths(p.startY, p.startM, i); return 'by ' + dt(d); },
+    tip: $('#t-saved')
+  });
+
+  /* ---- prepay vs invest ---- */
+  renderPvI(s, p, a, C1, C3, C2);
+
+  /* ---- refinance ---- */
+  renderRefi(p, a);
+
+  /* ---- rate shock ---- */
+  renderShock(p, a);
+
+  /* ---- the table ---- */
+  renderTable(p, a);
+}
+
+function renderPvI(s, p, a, C1, C3, C2) {
+  var host = $('#c-vs');
+  if (!a.pv) {
+    legend($('#lg-vs'), []);
+    while (host.firstChild) host.removeChild(host.firstChild);
+    return;
+  }
+  var sw = a.pv.sweep;
+  var vsSeries = [
+    { name: 'Prepay the ' + fmtShort(a.pv.setup.L), color: C3, type: 'line', values: sw.map(function (x) { return x.prepay; }) },
+    { name: 'Invest it instead', color: C1, type: 'line', values: sw.map(function (x) { return x.invest; }) }
+  ];
+  legend($('#lg-vs'), vsSeries);
+  var marks = [];
+  if (a.pv.crossIdx != null) marks.push({ i: a.pv.crossIdx, label: 'crosses at ' + pct(a.pv.crossover, 1), color: C2 });
+  if (a.pv.assumeIdx != null) marks.push({ i: a.pv.assumeIdx, label: 'you assume ' + pct(p.portfolioReturn, 1), color: css('--ink-3') });
+  drawChart(host, {
+    x: sw, series: vsSeries, height: 230, padL: 58,
+    xLabel: function (i) { return pct(sw[i].r, 1); },
+    xTip: function (i) { return 'portfolio at ' + pct(sw[i].r, 1) + ' a year'; },
+    tip: $('#t-vs'), markers: marks,
+    extraTip: function (i) {
+      var d = sw[i].prepay - sw[i].invest;
+      return '<div class="tr" style="border-top:1px solid var(--hair);margin-top:5px;padding-top:5px">' +
+        (d >= 0 ? 'Prepaying ahead by' : 'Investing ahead by') + '<b>' + fmtShort(Math.abs(d)) + '</b></div>';
+    }
+  });
+}
+
+function renderRefi(p, a) {
+  var rf = a.refi, box = $('#refiBox');
+  if (!rf.possible) { box.innerHTML = '<p class="hint" style="margin:0">The loan is already clear.</p>'; return; }
+  var rows = [
+    ['Balance to move', fmtShort(a.pos.balance), ''],
+    ['Cost to move it', fmtShort(rf.cost), 'bad'],
+    ['EMI now', fmtShort(a.pos.emi), ''],
+    ['EMI at ' + pct(p.newRate, 2), fmtShort(rf.newEmi), rf.monthlySave > 0 ? 'good' : 'bad'],
+    ['Saved every month', (rf.monthlySave > 0 ? '' : '−') + fmtShort(Math.abs(rf.monthlySave)), rf.monthlySave > 0 ? 'good' : 'bad'],
+    ['Break-even', rf.breakEven == null ? 'never' : rf.breakEven + ' month' + (rf.breakEven === 1 ? '' : 's'), rf.worth ? 'good' : 'bad'],
+    ['Saved over the remaining ' + moWords(a.pos.monthsLeft), (rf.totalSaved >= 0 ? '' : '−') + fmtShort(Math.abs(rf.totalSaved)), rf.totalSaved > 0 ? 'good' : 'bad']
+  ];
+  box.innerHTML = rows.map(function (r) {
+    return '<div class="kv"><span class="k">' + r[0] + '</span><span class="v ' + r[2] + '">' + r[1] + '</span></div>';
+  }).join('') +
+    '<p class="hint" style="margin-top:10px">' +
+      (rf.keepEmiMonths != null && rf.monthlySave > 0
+        ? 'Better still: take the ' + pct(p.newRate, 2) + ' and <b>keep paying ' + fmtShort(a.pos.emi) +
+          '</b>. The loan then clears in ' + moWords(rf.keepEmiMonths) + ' instead of ' + moWords(a.pos.monthsLeft) +
+          ' — ' + moWords(rf.keepEmiSaved) + ' earlier — and the interest falls to ' + fmtShort(rf.keepEmiInterest) +
+          ' against ' + fmtShort(rf.oldInterest) + '. A transfer only pays if you do not spend the saving.'
+        : 'At this rate there is no saving to bank. Ask your existing lender for a rate reset first — it usually costs a fraction of a transfer.') +
+    '</p>' +
+    '<p class="hint">Computed on the balance as it stands, with no further prepayments, both loans running the same remaining term.</p>';
+}
+
+function renderShock(p, a) {
+  var box = $('#shockBox');
+  if (!a.shocks.length) { box.innerHTML = '<p class="hint" style="margin:0">The loan is already clear.</p>'; return; }
+  box.innerHTML = a.shocks.map(function (k) {
+    var v = p.mode === 'emi'
+      ? '+' + fmtShort(k.emiDelta) + ' a month'
+      : (k.months == null ? 'never clears' : '+' + moWords(k.monthsDelta));
+    return '<div class="kv"><span class="k">Rate at ' + pct(k.rate, 2) + ' (+' + (k.bump * 100).toFixed(0) + 'pp)</span>' +
+      '<span class="v bad">' + v + '</span></div>';
+  }).join('');
+  var two = a.shocks[1];
+  $('#shockNote').innerHTML = p.mode === 'emi'
+    ? 'You have asked for prepayments to cut the EMI, so a rate rise is modelled the same way — the term holds and the instalment moves. Two points on the rate is <b>' +
+      fmtShort(two.emiDelta) + ' more a month</b>, ' + pct(two.emiDelta / Math.max(1, a.pos.emi), 0) + ' on top of what you pay now.'
+    : 'You have asked for prepayments to cut the tenure, so a rate rise is modelled the same way — the instalment holds and the term stretches. ' +
+      (two.months == null
+        ? 'At two points more your current EMI would not cover the interest, and the balance would start growing. That is when a lender rings.'
+        : 'Two points on the rate adds <b>' + moWords(two.monthsDelta) + '</b> and ' + fmtShort(two.extraInterest) +
+          ' of interest. Prepaying the same amount you would have needed for the higher EMI cancels most of it.');
+}
+
+function miniTable(id, head, body) {
+  var h = '<table><thead><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>';
+  h += body.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('');
+  $('#' + id).innerHTML = h + '</tbody></table>';
+}
+
+/* ---------------- the full amortisation table ----------------------------
+   The one place on the page that does not use fmtShort. The whole point of an
+   amortisation table is watching interest fall and principal rise instalment by
+   instalment, and at this scale "₹44K" against "₹44K" against "₹44K" hides
+   exactly the movement you came to see. Rupees, right-aligned, tabular.
+------------------------------------------------------------------------- */
+function rs(v) { return '₹' + Kit.inr.format(Math.round(v || 0)); }
+
+function renderTable(p, a) {
+  var yearly = view.grain === 'year';
+  var h, rows;
+  if (yearly) {
+    h = '<table><thead><tr>' + ['Year', 'Paid', 'Interest', 'Principal', 'Prepaid', 'Owed'].map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>';
+    a.yPlan.forEach(function (y) {
+      h += '<tr' + (y.lump > 0 ? ' class="pre"' : '') + '><td>' + y.n + ' · ' + y.year + '</td>' +
+        '<td>' + rs(y.paid) + '</td><td>' + rs(y.interest) + '</td><td>' + rs(y.principal) + '</td>' +
+        '<td>' + (y.prepay > 0 ? rs(y.prepay) : '—') + '</td><td>' + rs(y.balance) + '</td></tr>';
+    });
+    rows = a.yPlan.length + ' years';
+  } else {
+    h = '<table><thead><tr>' + ['#', 'Month', 'EMI', 'Interest', 'Principal', 'Prepaid', 'Owed'].map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>';
+    a.plan.rows.forEach(function (r) {
+      var d = L.addMonths(p.startY, p.startM, r.m - 1);
+      /* Green marks the months a lump landed; the standing instruction is in
+         every row, so highlighting that would highlight the whole table. */
+      h += '<tr class="' + (r.lump > 0 ? 'pre' : (r.m % 12 === 0 ? 'yr' : '')) + '"><td>' + r.m + '</td>' +
+        '<td>' + MON[d.m - 1] + ' ' + String(d.y).slice(2) + '</td>' +
+        '<td>' + rs(r.pay) + '</td><td>' + rs(r.interest) + '</td><td>' + rs(r.principal) + '</td>' +
+        '<td>' + (r.prepay > 0 ? rs(r.prepay) : '—') + '</td><td>' + rs(r.balance) + '</td></tr>';
+    });
+    rows = a.plan.months + ' instalments';
+  }
+  $('#fullTable').innerHTML = h + '</tbody></table>';
+  $('#rowCount').textContent = rows;
+  $('#tblNote').innerHTML = 'Interest is charged on the balance at the start of the month; the rest of the instalment repays principal. ' +
+    'Prepayments land after that month\'s EMI — <b>green</b> marks a lump sum, and every twelfth instalment is banded. ' +
+    'The last instalment is whatever is left rather than a full EMI, which is why it is smaller.';
+}
+
+/* ---------------- strategy ---------------- */
+function renderStrategy(s, p, a) {
+  var out = [], plan = a.plan, base = a.base;
+
+  /* 1. tenure vs EMI — the cheapest decision on the page */
+  if (a.hasPrepay) {
+    out.push({
+      sev: p.mode === 'emi' ? 0 : 3, ico: '⇅', tone: p.mode === 'emi' ? '--crit' : '--s3',
+      nm: p.mode === 'emi'
+        ? 'Ask for the tenure to be cut, not the EMI'
+        : 'You are cutting the tenure, which is the right call',
+      nt: p.mode === 'emi'
+        ? 'Same money in, same loan, ' + fmtShort(Math.abs(a.modeGap)) + ' difference. Cutting the EMI leaves the balance outstanding for the full ' +
+          p.years + ' years and the bank charges interest on it the whole time. Cutting the tenure kills the balance instead. ' +
+          'The form usually defaults to the EMI reduction — write "reduce tenure" on it.'
+        : 'The instalment stays at ' + fmtShort(plan.emi) + ' and the loan ends ' + moWords(a.monthsSaved) +
+          ' early. Taking the same prepayment as a smaller EMI would have cost ' + fmtShort(Math.abs(a.modeGap)) + ' more in interest.',
+      amt: 'Cut tenure ' + fmtShort(a.tenureRun.totalInterest) + ' · cut EMI ' + fmtShort(a.emiRun.totalInterest) + ' of interest.'
+    });
+  }
+
+  /* 2. prepay vs invest */
+  if (a.pv) {
+    var x = a.pv.crossover, at = a.pv.at, prepayWins = at.gap >= 0;
+    out.push({
+      sev: 1, ico: '⚖', tone: prepayWins ? '--s3' : '--s1',
+      /* Lead with the verdict at the return they actually assumed, not with the
+         crossover — "investing only wins above 9.5%" reads as a win for
+         prepaying even when they have typed 12% into the box. */
+      nm: x == null
+        ? 'Prepay: nothing you could realistically earn beats this loan'
+        : prepayWins
+          ? 'Prepay — your ' + pct(p.portfolioReturn, 1) + ' does not clear the ' + pct(x, 1) + ' this loan demands'
+          : 'Invest — your ' + pct(p.portfolioReturn, 1) + ' clears the ' + pct(x, 1) + ' this loan demands',
+      nt: (x == null
+        ? 'The loan costs ' + pct(a.effRate, 2) + ' after whatever the interest deduction is worth, and beating that after capital-gains tax is not realistic over this horizon.'
+        : pct(x, 1) + ' is the pre-tax return your portfolio has to average across the whole remaining ' + moWords(a.pos.monthsLeft) +
+          ' — not one good year, an average. ' +
+          (prepayWins
+            ? 'Below it, the certain return of not paying interest wins.'
+            : 'Above it, investing wins — though the loan\'s return is certain and the portfolio\'s is not.')) +
+        ' The comparison runs both households on identical cash: one prepays ' + fmtShort(a.pv.setup.L) +
+        ' and invests the instalment it frees, the other invests the ' + fmtShort(a.pv.setup.L) + ' and keeps the loan.',
+      amt: 'At ' + pct(p.portfolioReturn, 1) + ': prepaying ends at <b>' + fmtShort(at.prepay) + '</b>, investing at <b>' + fmtShort(at.invest) +
+        '</b> — ' + (prepayWins ? 'prepaying' : 'investing') + ' ahead by ' + fmtShort(Math.abs(at.gap)) + '.'
+    });
+  }
+
+  /* 3. the deduction, and the regime that removes it */
+  if (p.sec24 === 'self' && p.regime === 'new') {
+    out.push({
+      sev: 2, ico: '⌗', tone: '--warn',
+      nm: 'On the new regime the interest deduction is worth nothing',
+      nt: 'Section 24(b) on a self-occupied home only exists under the old regime. That is not a rounding error here — it is the difference between a loan that costs ' +
+        pct(p.rate, 2) + ' and one that costs ' + pct(p.rate * (1 - p.marginal * (a.yPlan[0] ? Math.min(L.SEC24_CAP, a.yPlan[0].interest) / a.yPlan[0].interest : 0)), 2) +
+        ' in year one, and it changes whether prepaying or investing is the better use of spare cash.',
+      amt: 'Under the old regime the ' + fmtShort(L.SEC24_CAP) + ' cap at your ' + pct(p.marginal, 0) +
+        ' rate would be worth up to <b>' + fmtShort(L.SEC24_CAP * p.marginal) + ' a year</b>. Worth checking against what the new regime saves you elsewhere.'
+    });
+  } else if (p.sec24 === 'self' && p.regime === 'old' && a.dedShare < 0.999) {
+    out.push({
+      sev: 4, ico: '⌗', tone: '--s1',
+      nm: 'Only ' + pct(a.dedShare, 0) + ' of your interest is actually deductible',
+      nt: 'The ' + fmtShort(L.SEC24_CAP) + ' cap is per year, not per loan. Year one you pay ' + fmtShort(a.yPlan[0] ? a.yPlan[0].interest : 0) +
+        ' of interest and can claim ' + fmtShort(L.SEC24_CAP) + ' of it. Only once the interest bill falls below the cap — late in the loan, when there is little interest left — do you get relief on all of it. ' +
+        'People size the benefit off the headline cap and are surprised by the effective rate.',
+      amt: 'Effective rate <b>' + pct(a.effRate, 2) + '</b> across the loan, ' + pct(a.effRateY1, 2) + ' in year one. Relief worth ' + fmtShort(a.relief) + ' in total.'
+    });
+  }
+
+  /* 4. refinance */
+  var rf = a.refi;
+  if (rf.possible && rf.worth && rf.totalSaved > 0) {
+    out.push({
+      sev: 1, ico: '⇄', tone: '--s2',
+      nm: 'Moving the loan pays for itself in ' + rf.breakEven + ' month' + (rf.breakEven === 1 ? '' : 's'),
+      nt: 'You get the ' + fmtShort(rf.cost) + ' of fees back that fast, and the loan has ' + moWords(a.pos.monthsLeft) +
+        ' to run. Before you move, ask your current lender to reset the rate — most will, for a fee measured in thousands rather than the ' +
+        fmtShort(rf.cost) + ' a transfer costs, and there is no fresh paperwork.',
+      amt: 'Keep the old EMI at the new rate and the loan clears ' + moWords(rf.keepEmiSaved) + ' early instead: ' +
+        fmtShort(rf.keepEmiInterest) + ' of interest against ' + fmtShort(rf.oldInterest) + '.'
+    });
+  } else if (rf.possible && rf.breakEven != null) {
+    out.push({
+      sev: 5, ico: '⇄', tone: '--ink-3',
+      nm: 'A transfer at ' + pct(p.newRate, 2) + ' does not pay off here',
+      nt: 'Break-even lands at month ' + rf.breakEven + ' and the loan only has ' + moWords(a.pos.monthsLeft) +
+        ' left. A gap of under about half a point rarely survives the fees.',
+      amt: 'Costs ' + fmtShort(rf.cost) + ' to save ' + fmtShort(rf.monthlySave) + ' a month.'
+    });
+  }
+
+  /* 5. rate shock */
+  var two = a.shocks[1];
+  if (two) {
+    out.push({
+      sev: 2, ico: '↑', tone: '--crit',
+      nm: two.months == null
+        ? 'Two points more and your EMI stops covering the interest'
+        : (p.mode === 'emi'
+            ? 'Two points on the rate is ' + fmtShort(two.emiDelta) + ' more a month'
+            : 'Two points on the rate adds ' + moWords(two.monthsDelta) + ' to the loan'),
+      nt: 'Floating means the bank can reprice you and your only options are a longer loan or a bigger instalment. ' +
+        (two.months == null
+          ? 'At that point the balance grows rather than shrinks, and the lender will insist on a higher EMI.'
+          : 'Rates moved by more than this within the last cycle. The defence is not a forecast — it is having prepaid enough that the extra term lands somewhere you can absorb it.'),
+      amt: (function () {
+        function one(k) {
+          if (p.mode === 'emi') return fmtShort(k.emiDelta) + ' a month';
+          return k.monthsDelta != null ? moWords(k.monthsDelta) + ' longer' : 'the EMI stops covering the interest';
+        }
+        return '+1pp: ' + one(a.shocks[0]) + '  ·  +2pp: ' + one(two);
+      })()
+    });
+  }
+
+  /* 6. the standing instruction */
+  if (p.extraMonthly > 0) {
+    var noExtra = L.analyse(Object.assign({}, p, { extraMonthly: 0 }));
+    out.push({
+      sev: 4, ico: '↓', tone: '--s3',
+      nm: 'The ' + fmtShort(p.extraMonthly) + ' a month is doing ' + fmtShort(noExtra.plan.totalInterest - plan.totalInterest) + ' of work',
+      nt: 'It is ' + pct(p.extraMonthly / Math.max(1, plan.emi), 0) + ' on top of the EMI and it starts working immediately, which is why it beats a lump sum of the same total arriving years later.',
+      amt: 'Without it the loan runs to ' + dt(L.addMonths(p.startY, p.startM, noExtra.plan.months - 1)) + ' and costs ' + fmtShort(noExtra.plan.totalInterest) + '.'
+    });
+  } else {
+    out.push({
+      sev: 3, ico: '↓', tone: '--s3',
+      nm: 'A standing instruction beats good intentions',
+      nt: 'Nothing extra is going in each month. Even ' + fmtShort(Math.round(plan.emi * 0.1 / 1000) * 1000) +
+        ' — ten percent on top of the EMI — compounds against the balance from the first month rather than whenever you get round to it.',
+      amt: 'Set it as a second standing instruction on the same date as the EMI, so it is not a decision you make monthly.'
+    });
+  }
+
+  /* 7. the early years */
+  var y1 = a.yPlan[0];
+  if (y1) {
+    out.push({
+      sev: 3, ico: '◷', tone: '--s2',
+      nm: pct(y1.interest / Math.max(1, y1.interest + y1.principal), 0) + ' of your first year goes on interest',
+      nt: 'After twelve instalments totalling ' + fmtShort(y1.paid) + ', the balance has fallen by ' + fmtShort(p.principal - y1.balance) +
+        '. That is the arithmetic of amortisation, and it is why prepayment timing dominates prepayment size: a rupee put in now removes interest for every month that follows it.',
+      amt: 'A ' + fmtShort(100000) + ' prepayment in year 1 saves ' + fmtShort(earlyVsLate(p, 12)) + '. The same ' +
+        fmtShort(100000) + ' in year ' + Math.max(2, Math.round(p.years * 0.75)) + ' saves ' + fmtShort(earlyVsLate(p, Math.round(p.years * 0.75) * 12)) + '.'
+    });
+  }
+
+  out.push({
+    sev: 6, ico: '◇', tone: '--ink-3',
+    nm: 'What this does not price',
+    nt: 'Prepayment penalties (none on floating-rate home loans to individuals, common on fixed-rate and on business loans), the emergency fund you should not raid to prepay, ' +
+      'and the fact that money in a loan cannot be got back out. A cleared loan is certain; a portfolio return is not — and that asymmetry is worth something the arithmetic above will not show you.',
+    amt: ''
+  });
+
+  out.sort(function (a2, b2) { return a2.sev - b2.sev; });
+  var sev = ['Do this first', 'The crux', 'Worth knowing', 'Worth doing', 'Worth knowing', 'Worth knowing', 'Beyond the maths'];
+  $('#stratList').innerHTML = out.map(function (it) {
+    return '<div class="act">' +
+      '<span class="badge" style="background:var(' + it.tone + ');color:#fff">' + it.ico + '</span>' +
+      '<div class="bd"><div class="nm">' + it.nm +
+      '<span class="prio" style="background:var(' + it.tone + ')">' + (sev[it.sev] || '') + '</span></div>' +
+      '<div class="nt">' + it.nt + '</div>' +
+      (it.amt ? '<div class="amt">' + it.amt + '</div>' : '') + '</div></div>';
+  }).join('');
+
+  $('#stratIntro').innerHTML = 'A ' + fmtShort(p.principal) + ' loan at ' + pct(p.rate, 2) + ' costs ' + fmtShort(base.totalInterest) +
+    ' in interest if you do nothing. Everything below is ordered by how much of that it takes back per unit of effort.';
+  $('#shieldNote').textContent = fmtShort(a.pos.balance) + ' outstanding over ' + moWords(a.pos.monthsLeft) +
+    '. Shield sizes term cover so the family is not left with it.';
+  $('#fireNote').textContent = 'From ' + dt(a.payoff) + ', ' + fmtShort(a.pos.emi) + ' a month stops going to the bank.';
+}
+
+/* What the same lump saves, put in at month k rather than at the start. */
+function earlyVsLate(p, k) {
+  var n = Math.round(p.years * 12);
+  var base = L.schedule({ principal: p.principal, rate: p.rate, months: n, mode: 'tenure' });
+  var with1 = L.schedule({ principal: p.principal, rate: p.rate, months: n, mode: 'tenure', prepays: [{ month: k, amount: 100000 }] });
+  return base.totalInterest - with1.totalInterest;
+}
+
+/* ---------------- recompute ---------------- */
+var tmr = null;
+function recompute() {
+  clearTimeout(tmr);
+  tmr = setTimeout(function () {
+    var s = readUI();
+    applyConditionals(s);
+    var p = toParams(s);
+    var a = L.analyse(p);
+    LAST = { s: s, p: p, a: a };
+    hints(s, p, a);
+    if ($('#pg-schedule').classList.contains('on')) renderSchedule(s, p, a);
+    renderStrategy(s, p, a);
+    save();
+    publish(a);
+  }, 90);
+}
+
+/* ---------------- wiring ---------------- */
+Kit.initShell({
+  tool: 'emi',
+  resetKey: KEY,
+  onChange: function () { recompute(); },
+  onTheme: function () { if (LAST && $('#pg-schedule').classList.contains('on')) renderSchedule(LAST.s, LAST.p, LAST.a); },
+  onTab: function (t) { if (t === 'schedule' && LAST) renderSchedule(LAST.s, LAST.p, LAST.a); }
+});
+
+document.addEventListener('input', function (e) { if (e.target.classList.contains('inp') && e.target.id) recompute(); });
+document.addEventListener('change', function (e) { if (e.target.id === 'startMonth') recompute(); });
+$$('.sw input[type=checkbox]').forEach(function (c) { c.addEventListener('change', recompute); });
+
+$('#addPre').addEventListener('click', function () {
+  var y = (+$('#startYear').value || NOW.getFullYear()) + Math.min(5, state.prepays.length + 1);
+  state.prepays.push({ amount: 300000, month: +$('#startMonth').value || 1, year: y });
+  buildPrepays(); recompute();
+});
+$('#pullSuite').addEventListener('click', function () { pullFromSuite(false); recompute(); });
+
+$('#grainBtn').addEventListener('click', function () {
+  view.grain = view.grain === 'year' ? 'month' : 'year';
+  this.setAttribute('aria-pressed', view.grain === 'year');
+  this.textContent = view.grain === 'year' ? 'Show every instalment' : 'Show year by year';
+  if (LAST) renderTable(LAST.p, LAST.a);
+});
+
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-tbl]'); if (!b) return;
+  var t = $('#' + b.dataset.tbl); t.classList.toggle('on');
+  b.textContent = t.classList.contains('on') ? 'Hide numbers' : 'Show numbers';
+});
+
+var rt = null;
+window.addEventListener('resize', function () {
+  clearTimeout(rt);
+  rt = setTimeout(function () { if (LAST && $('#pg-schedule').classList.contains('on')) renderSchedule(LAST.s, LAST.p, LAST.a); }, 180);
+});
+
+/* ---------------- boot ---------------- */
+var had = load();
+renderFromSuite();
+if (!had) pullFromSuite(true);      /* first visit: start from the loan the suite already knows about */
+buildPrepays();
+recompute();
+})();
+</script>
+</body>
+</html>

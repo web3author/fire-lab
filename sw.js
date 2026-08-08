@@ -5,6 +5,9 @@
 const CACHE = 'firelab-v4';
 const SHELL = [
   './', './index.html', './shield.html', './roof.html', './paths.html', './manifest.json',
+  './', './index.html', './shield.html', './roof.html', './goals.html', './manifest.json',
+  './', './index.html', './shield.html', './roof.html', './emi.html', './manifest.json',
+  './', './index.html', './shield.html', './roof.html', './harvest.html', './manifest.json',
   './lib/kit.css', './lib/kit.js', './lib/chart.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'
 ];
