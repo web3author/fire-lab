@@ -15,6 +15,10 @@ button in the app bar on Android/desktop Chrome).
 | **FIRE Lab** — `index.html` | FI/FIRE projection: step-up inflation, lump sum, step-up SIP, windfalls, step-up withdrawals, India capital-gains tax, milestones. |
 | **Shield** — `shield.html` | Protection: emergency-fund sizing, needs-based term life cover and how the need decays with age, health cover against medical inflation, critical illness and disability. |
 | **Roof** — `roof.html` | Rent vs buy, compared as net worth on both paths: stamp duty, EMI, maintenance, Section 24(b) relief, appreciation, capital gains — and the invested difference. |
+| **Goals** — `goals.html` | Every goal competing for one monthly pool: per-goal inflation, a return that steps down as each goal nears, priority allocation, and the SIP freed up when a goal completes. |
+| **Paths** — `paths.html` | Monte Carlo and sequence risk: the single projected line replaced by a distribution, with a seeded PRNG, block bootstrap, a percentile fan, and a solved safe withdrawal rate. |
+| **Harvest** — `harvest.html` | Lot-level capital gains: LTCG/STCG by holding period, the ₹1.25 L exemption, 2018 grandfathering, loss set-off with carry-forward, and which lots to redeem. |
+| **Loan** — `emi.html` | EMI, prepayment and refinance: amortisation, tenure-cut vs EMI-cut, prepay-vs-invest on the deductibility-adjusted rate, and balance-transfer break-even. |
 
 Switch between them from the tool name in the app bar. They also link to each other
 where it matters: FIRE Lab points at Shield and Roof beside your expenses, Roof points
@@ -26,16 +30,22 @@ Each tool keeps its own state under its own key. They also share one small objec
 (`firelab.profile.v1`) holding only the figures worth passing between tools:
 
 ```
-FIRE Lab  →  age, annual expenses, corpus today, SIP, inflation,
-             portfolio return, FI age                    →  Shield, Roof
-Roof      →  home loan outstanding, tenure, EMI          →  Shield
-Shield    →  annual premiums, emergency target,
-             cover needed, protection score              →  FIRE Lab
+FIRE Lab  →  age, annual expenses, corpus today, SIP,        →  Shield, Roof,
+             inflation, portfolio return, FI age                Goals, Paths, Loan
+Roof      →  home loan outstanding, tenure, EMI              →  Shield, Loan
+Shield    →  annual premiums, emergency target,              →  FIRE Lab
+             cover needed, protection score
+Goals     →  committed monthly, required monthly,            →  FIRE Lab
+             largest shortfall
+Paths     →  success probability, safe withdrawal rate       →  FIRE Lab
+Loan      →  outstanding, EMI, months left, total interest   →  FIRE Lab, Shield
 ```
 
-That middle line is the point of the suite: Roof works out the loan you would take on,
-and Shield turns it into the term cover that clears it — and into the EMI your
-emergency fund has to survive.
+Those middle lines are the point of the suite. Roof works out the loan you would take
+on; Shield turns it into the term cover that clears it and the EMI your emergency fund
+has to survive; Loan tells you whether to pay it down or invest instead. No tool
+depends on another to work — each reads what happens to be there and publishes what
+it knows.
 
 On first visit Shield starts from your plan rather than from nothing. After that your
 edits stick — nothing is overwritten silently, and the handoff card at the top of
@@ -55,8 +65,12 @@ family-floater pricing to size a decision, not quotes to buy on.
 
 ```
 index.html      FIRE Lab   — page markup + projection engine + app layer
-shield.html     Shield     — page markup + protection engine + app layer
-roof.html       Roof       — page markup + rent-vs-buy engine + app layer
+shield.html     Shield     — protection engine
+roof.html       Roof       — rent-vs-buy engine
+goals.html      Goals      — multi-goal allocation engine
+paths.html      Paths      — Monte Carlo engine
+harvest.html    Harvest    — capital-gains engine
+emi.html        Loan       — amortisation engine
 lib/kit.css     design tokens and every shared component
 lib/kit.js      storage, shared profile, formatting, theme, app-bar shell, tool switcher
 lib/chart.js    the SVG chart used by every tool
@@ -65,8 +79,9 @@ sw.js           service worker — offline support across all pages
 icons/          192 / 512 / maskable-512 PNGs + source SVG
 ```
 
-Each tool's engine is a pure IIFE with no DOM access (`window.FIRE`, `window.SHIELD`,
-`window.ROOF`), so the maths can be tested or reused on its own.
+Every tool's engine is a pure IIFE with no DOM access — `window.FIRE`, `SHIELD`,
+`ROOF`, `GOALS`, `PATHS`, `HARVEST`, `LOAN` — so the maths can be tested or reused on
+its own, and so the arithmetic can be checked without a browser in the way.
 
 ### Adding a tool
 

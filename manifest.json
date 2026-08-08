@@ -36,6 +36,34 @@
       "description": "Rent or buy, compared as net worth",
       "url": "./roof.html",
       "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Goals — multi-goal planner",
+      "short_name": "Goals",
+      "description": "Every goal competing for one SIP",
+      "url": "./goals.html",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Paths — Monte Carlo & sequence risk",
+      "short_name": "Paths",
+      "description": "The projection as a distribution, not a line",
+      "url": "./paths.html",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Harvest — capital gains & harvesting",
+      "short_name": "Harvest",
+      "description": "Lot-level gains, exemption and loss harvesting",
+      "url": "./harvest.html",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Loan — EMI, prepayment & refinance",
+      "short_name": "Loan",
+      "description": "Amortisation, prepay vs invest, balance transfer",
+      "url": "./emi.html",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }

@@ -9,3 +9,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
+
+# Ephemeral agent worktrees — scratch checkouts of this repo, never content
+.claude/worktrees/
