@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=5">
+<title>Paths — Monte Carlo &amp; Sequence Risk</title>
+<meta name="description" content="Client-side Monte Carlo for an Indian FI plan: lognormal and block-bootstrap returns, success probability, percentile fan, sequence-of-returns risk and a solved safe withdrawal rate.">
+<meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Paths">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23eb6834'/%3E%3Cpath d='M11 32 L26 32 M26 32 L50 14 M26 32 L50 32 M26 32 L50 50' fill='none' stroke='%23fff' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="lib/kit.css">
+<script src="lib/kit.js"></script>
+<script src="lib/chart.js"></script>
+<style>
+/* ============ Paths only ============
+   Shared tokens and components live in lib/kit.css. */
+.runbar{height:5px;border-radius:99px;background:var(--hair);overflow:hidden;margin:-4px 0 12px}
+.runbar i{display:block;height:100%;background:var(--s2);border-radius:99px;transition:width .12s linear}
+.runbar[hidden]{display:none}
+/* the three orderings, side by side */
+.ord{display:grid;grid-template-columns:1fr;gap:9px;margin:0 11px 12px}
+@media(min-width:560px){.ord{grid-template-columns:repeat(3,1fr)}}
+.ordcol{background:var(--surface-2);border:1px solid var(--hair);border-radius:13px;padding:11px 12px}
+.ordcol .h{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);display:flex;align-items:center;gap:6px}
+.ordcol .h .d{width:9px;height:9px;border-radius:3px;flex:none}
+.ordcol .n{font-size:20px;font-weight:700;letter-spacing:-.03em;margin-top:6px;font-variant-numeric:tabular-nums}
+.ordcol .s{font-size:11.5px;color:var(--ink-3);margin-top:3px;line-height:1.35}
+.ordcol.win{border-color:var(--s3);box-shadow:0 0 0 1px var(--s3)}
+.ordcol.lose{border-color:var(--crit);box-shadow:0 0 0 1px var(--crit)}
+.ordcol.lose .n{color:var(--crit)}
+/* seed field with its own re-roll */
+.seedrow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+.seedrow .ghostbtn{height:46px}
+/* one-line facts under a chart */
+.facts{display:flex;flex-wrap:wrap;gap:7px;margin:9px 11px 0}
+</style>
+</head>
+<body>
+
+<div class="appbar">
+  <div id="toolSwitch"></div>
+  <div class="spacer"></div>
+  <button class="ghostbtn" id="installBtn" hidden>Install</button>
+  <button class="iconbtn" id="themeBtn" title="Theme" aria-label="Toggle theme">◐</button>
+  <button class="iconbtn" id="resetBtn" title="Reset to defaults" aria-label="Reset">↺</button>
+</div>
+
+<main>
+<!-- ============================ ASSUMPTIONS ============================ -->
+<section class="tabpage on" id="pg-assume">
+
+  <div class="linkcard" id="fromFire" hidden>
+    <div class="lh"><span class="tag">Your plan</span> <span>Read from the other tools</span></div>
+    <div class="chips" id="fromFireChips"></div>
+    <button class="addbtn" type="button" id="pullFire" style="margin-top:10px">Pull these into the fields below</button>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s1-soft);color:var(--s1)">◷</span><h2>You &amp; the horizon<span class="sub"> · how long the money has to last</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row three">
+        <label class="f"><span class="lb">Current age</span><input class="inp" type="number" inputmode="numeric" id="pAge" value="35" min="15" max="90"></label>
+        <label class="f"><span class="lb">Run to age</span><input class="inp" type="number" inputmode="numeric" id="pToAge" value="85" min="20" max="110"></label>
+        <label class="f"><span class="lb">Inflation</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="pInflation" value="6" min="0" max="20" step="0.25"><span class="unit r">%</span></span>
+        </label>
+      </div>
+      <p class="hint">Inflation is held fixed here. Only the returns are random — one uncertainty at a time is easier to read, and returns are the one that decides this.</p>
+    </div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s3-soft);color:var(--s3)">₹</span><h2>Money going in<span class="sub"> · lump sum + SIP</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row two">
+        <label class="f"><span class="lb">Corpus today</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="pLump" value="2500000" min="0" step="50000"></span>
+          <span class="hint" id="lumpWords"></span>
+        </label>
+        <label class="f"><span class="lb">SIP per month</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="pSip" value="60000" min="0" step="1000"></span>
+        </label>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb">Annual step-up</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="pSipStep" value="10" min="0" max="50" step="0.5"><span class="unit r">%</span></span>
+        </label>
+        <label class="f"><span class="lb">Stop the SIP at age</span>
+          <input class="inp" type="number" inputmode="numeric" id="pSipStopAge" value="55" min="18" max="90">
+        </label>
+      </div>
+      <p class="hint" id="sipWords"></p>
+    </div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s2-soft);color:var(--s2)">↧</span><h2>Money coming out<span class="sub"> · when you stop, and what you spend</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row two">
+        <label class="f"><span class="lb">Start drawing at age</span>
+          <input class="inp" type="number" inputmode="numeric" id="pWdAge" value="55" min="18" max="100">
+        </label>
+        <label class="f"><span class="lb">FI multiple</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="pFiMultiple" value="25" min="5" max="60" step="1"><span class="unit r">×</span></span>
+          <span class="hint">Times annual spending. Only used to date "years to FI".</span>
+        </label>
+      </div>
+      <div class="row"><div class="seg" id="pWdMode" data-seg>
+        <button type="button" data-v="amount" aria-pressed="true">Spend a fixed amount</button>
+        <button type="button" data-v="rate" aria-pressed="false">Draw a % of the corpus</button>
+      </div></div>
+      <div class="row" data-when="pWdMode=amount">
+        <label class="f"><span class="lb">Annual spending, in today's ₹</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="pSpend" value="1200000" min="0" step="10000"></span>
+          <span class="hint">Rises with inflation every year, including the years before you stop working. This is the same shape FIRE Lab uses.</span>
+        </label>
+      </div>
+      <div class="row" data-when="pWdMode=rate">
+        <label class="f"><span class="lb">First year's draw, as a % of the corpus</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="pWdRate" value="4" min="0" max="15" step="0.1"><span class="unit r">%</span></span>
+          <span class="hint">Set once, on whatever the corpus happens to be the day you stop — then inflation-linked, not re-struck each year. That is what a withdrawal rate means.</span>
+        </label>
+      </div>
+      <p class="hint" id="wdWords"></p>
+    </div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:rgba(208,59,59,.12);color:var(--crit)">∿</span><h2>Returns<span class="sub"> · a distribution, not a line</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row"><div class="seg" id="pModel" data-seg>
+        <button type="button" data-v="iid" aria-pressed="true">Draw from a distribution</button>
+        <button type="button" data-v="block" aria-pressed="false">Resample history</button>
+      </div></div>
+
+      <div data-when="pModel=iid">
+        <p class="hint">Each year is drawn independently: log-returns normal, so returns are lognormal and can never take you below zero. Independent years have no memory, which quietly makes a plan look safer than history would — a bad year is never followed by a worse one.</p>
+      </div>
+      <div data-when="pModel=block">
+        <p class="hint">Years are resampled from the historical series below in contiguous blocks, so crashes and the recoveries after them travel together. That autocorrelation is what makes sequence risk real; drawing years independently destroys it. Set the block to 1 to see the difference.</p>
+      </div>
+
+      <div class="row"><span class="lb" style="display:block;font-size:12.5px;color:var(--ink-2);font-weight:560;margin-bottom:5px">The return below is…</span>
+        <div class="seg" id="pMeanKind" data-seg>
+          <button type="button" data-v="arith" aria-pressed="true">an arithmetic mean</button>
+          <button type="button" data-v="cagr" aria-pressed="false">a compound rate</button>
+        </div>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb" id="meanLabel">Average annual return</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="pMean" value="12" min="-5" max="40" step="0.25"><span class="unit r">%</span></span>
+        </label>
+        <label class="f"><span class="lb">Volatility</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="pVol" value="18" min="0" max="60" step="0.5"><span class="unit r">%</span></span>
+          <span class="hint">Standard deviation of the annual return. Indian equity has run near 18–22%.</span>
+        </label>
+      </div>
+      <p class="hint" id="meanWords"></p>
+
+      <div data-when="pModel=block">
+        <div class="divider"></div>
+        <div class="row two">
+          <label class="f"><span class="lb">Block length</span>
+            <span class="wrap"><input class="inp sfx" type="number" inputmode="numeric" id="pBlock" value="5" min="1" max="20"><span class="unit r">yr</span></span>
+          </label>
+          <label class="f"><span class="lb">Series</span>
+            <input class="inp" type="text" id="pSeriesName" value="" readonly style="font-size:13.5px">
+          </label>
+        </div>
+        <label class="sw"><input type="checkbox" id="pRecentre" checked><span class="track"></span><span class="txt">Shift the series to my average return</span></label>
+        <p class="hint" id="seriesWords"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s1-soft);color:var(--s1)">⚄</span><h2>The run<span class="sub"> · seed, paths, target</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row two">
+        <label class="f"><span class="lb">Paths</span>
+          <input class="inp" type="number" inputmode="numeric" id="pPaths" value="2000" min="100" max="20000" step="100">
+          <span class="hint">More paths tighten the tails, not the answer.</span>
+        </label>
+        <label class="f"><span class="lb">Target success</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="pTarget" value="90" min="50" max="99" step="1"><span class="unit r">%</span></span>
+          <span class="hint">What the safe rate below is solved against.</span>
+        </label>
+      </div>
+      <div class="row">
+        <div class="seedrow">
+          <label class="f"><span class="lb">Seed</span>
+            <input class="inp" type="number" inputmode="numeric" id="pSeed" value="2026" min="0" max="999999999">
+          </label>
+          <button class="ghostbtn" type="button" id="newSeed">New seed</button>
+        </div>
+        <p class="hint">The random numbers are generated from this seed, not from the clock. Same seed, same inputs, same answer — today and in a year. Change it to see a different draw of the same distribution; if the answer moves much, you do not have enough paths.</p>
+      </div>
+      <p class="hint" id="runWords"></p>
+    </div>
+  </div>
+
+  <div class="note">
+    Nothing here is a forecast. It is one model, run many times, on assumptions you
+    typed in. The spread it shows is the spread <em>of the model</em> — the real world
+    also gets to change the distribution. Everything runs in your browser; nothing is
+    sent anywhere.
+  </div>
+</section>
+
+<!-- ============================ OUTCOMES ============================ -->
+<section class="tabpage" id="pg-outcomes">
+  <div class="filterbar">
+    <button class="pill" id="fReal" aria-pressed="true">Today's ₹</button>
+    <button class="pill" id="fNominal" aria-pressed="false">Rupees of that year</button>
+    <span class="pill plain" id="runChip">—</span>
+    <span class="pill plain" id="seedChip">—</span>
+  </div>
+
+  <div class="runbar" id="runbar" hidden><i style="width:0%"></i></div>
+  <div class="hero" id="hero"></div>
+  <div class="tiles" id="tiles"></div>
+
+  <div class="chartcard">
+    <h3>The same years, in a different order</h3>
+    <p class="why">One fixed set of annual returns, three orderings. Identical average, identical compound growth — a product does not care about order. What changes is whether the bad years land while you are selling units to live on. Log scale, because the three ends are too far apart to share a linear axis.</p>
+    <div class="ord" id="ord"></div>
+    <div class="legend" id="lg-ord"></div>
+    <div class="chartwrap"><svg class="plot" id="c-ord"></svg><div class="tip" id="t-ord"></div></div>
+    <p class="why" id="ordNote" style="margin-top:9px"></p>
+  </div>
+
+  <div class="chartcard">
+    <h3>Where the corpus lands</h3>
+    <p class="why">Every path, collapsed into percentiles at each year. The dark band holds the middle half of outcomes; the light band holds 8 in 10. One path in ten finishes below the bottom edge.</p>
+    <div class="legend" id="lg-fan"></div>
+    <div class="chartwrap"><svg class="plot" id="c-fan"></svg><div class="tip" id="t-fan"></div></div>
+    <button class="tblbtn" data-tbl="tb-fan" type="button">Show numbers</button>
+    <div class="minitbl" id="tb-fan"></div>
+  </div>
+
+  <div class="chartcard">
+    <h3>What is left at the end</h3>
+    <p class="why">Ending wealth across every path. The left-hand spike is the paths that ran out — they all end at zero, and no amount of upside elsewhere makes up for being in that bar.</p>
+    <div class="legend" id="lg-hist"></div>
+    <div class="chartwrap"><svg class="plot" id="c-hist"></svg><div class="tip" id="t-hist"></div></div>
+    <button class="tblbtn" data-tbl="tb-hist" type="button">Show numbers</button>
+    <div class="minitbl" id="tb-hist"></div>
+  </div>
+
+  <div class="chartcard">
+    <h3>How much you can draw</h3>
+    <p class="why">The same futures, re-run at each withdrawal rate. The rate is struck once on whatever the corpus is the day you stop, then rises with inflation. Flat stretches mean a bit more spending costs nothing; the cliff is where it costs everything.</p>
+    <div class="legend" id="lg-swr"></div>
+    <div class="chartwrap"><svg class="plot" id="c-swr"></svg><div class="tip" id="t-swr"></div></div>
+  </div>
+</section>
+
+<!-- ============================ READING IT ============================ -->
+<section class="tabpage" id="pg-reading">
+  <div class="note" id="readIntro"></div>
+  <div id="actList"></div>
+  <a class="xlink" href="./index.html" style="margin-bottom:12px">
+    <span class="ic" style="background:var(--s1)"><svg viewBox="0 0 64 64"><path d="M12 48 L26 30 L38 38 L52 14" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <span class="tx"><span class="a">Back to the single line</span><span class="b" id="backNote">FIRE Lab draws the one path. This page draws the rest of them.</span></span>
+    <span class="go">›</span>
+  </a>
+</section>
+</main>
+
+<nav class="tabbar" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="assume"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Assumptions</button>
+  <button role="tab" aria-selected="false" data-tab="outcomes"><svg viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M4 16l5-6 4 3 6-9"/><path d="M4 20V9"/></svg>Outcomes</button>
+  <button role="tab" aria-selected="false" data-tab="reading"><svg viewBox="0 0 24 24"><path d="M4 7h10M4 12h16M4 17h7"/><path d="M17 6l2 2 3-3.5"/></svg>Reading it</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<!-- ==========================================================================
+     Paths — client-side Monte Carlo. No network. No dependencies.
+     Shared kit: lib/kit.css, lib/kit.js, lib/chart.js
+     ========================================================================== -->
+<script>
+/* ============================================================
+   Paths — stochastic projection engine (pure, no DOM)
+
+   FIRE Lab draws one line because it is handed one return. This engine is
+   the same projection with the return replaced by a distribution, run a few
+   thousand times. Everything else — monthly compounding, annual reporting,
+   step-up SIP, inflation-linked withdrawals — is deliberately identical, so
+   that setting the volatility to zero reproduces FIRE Lab's path exactly.
+   That equivalence is the only reason to trust anything else on this page.
+
+   Deliberately left out, because FIRE Lab already prices them and they shift
+   every path by roughly the same amount without changing the shape of the
+   risk: tax gross-up on withdrawals, expense ratio, windfalls, an inflation
+   path that varies, a different return after you stop working.
+   ============================================================ */
+(function (root) {
+  'use strict';
+
+  var M = 12;
+
+  /* ---- the generator ----------------------------------------------------
+     mulberry32: 32 bits of state, one round of multiply-and-xor. Not
+     cryptographic, and it does not need to be. What it must do is reproduce:
+     a tool people re-open should not quietly change its answer between
+     visits, and Math.random() cannot promise that. The seed is on the page.
+  ------------------------------------------------------------------------- */
+  function mulberry32(a) {
+    a = a >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), 1 | t);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* Each path gets its own stream keyed on (seed, path index), so path 400
+     draws the same years whether you asked for 500 paths or 5,000, and
+     whatever order the chunks happen to run in. */
+  function streamFor(seed, i) {
+    var h = (seed >>> 0) ^ Math.imul(i + 1, 0x9E3779B1);
+    h = Math.imul(h ^ (h >>> 16), 0x85EBCA6B);
+    h = Math.imul(h ^ (h >>> 13), 0xC2B2AE35);
+    return mulberry32(h ^ (h >>> 16));
+  }
+
+  /* Box–Muller: two uniforms in, two independent standard normals out.
+     The second is kept for the next call rather than thrown away. */
+  function normals(rng) {
+    var spare = null;
+    return function () {
+      if (spare !== null) { var s = spare; spare = null; return s; }
+      var u1 = rng(); if (u1 < 1e-12) u1 = 1e-12;
+      var r = Math.sqrt(-2 * Math.log(u1)), th = 2 * Math.PI * rng();
+      spare = r * Math.sin(th);
+      return r * Math.cos(th);
+    };
+  }
+
+  /* ---- arithmetic mean vs compound rate ---------------------------------
+     This is the one place a Monte Carlo will lie to you without saying so.
+
+     The arithmetic mean is the simple average of the yearly returns. Money
+     compounds at the geometric mean, which is lower the moment returns move
+     about at all:
+
+         geometric  ≈  arithmetic − volatility² / 2
+
+     12% average with 18% volatility compounds at about 10.4%, not 12%. Feed
+     an arithmetic average into a model that treats it as the compounding
+     rate and every path comes out too rich, by a margin that grows with the
+     horizon. So the draw is parameterised by the arithmetic mean and the
+     volatility, and the compound rate falls out rather than being asserted:
+
+         ln(1+r) ~ Normal(mu, sigma²)
+         sigma² = ln(1 + vol² / (1+mean)²)
+         mu     = ln(1+mean) − sigma²/2
+
+     which gives E[r] = mean and sd[r] = vol exactly, and a compound rate of
+     exp(mu) − 1. With vol = 0 it collapses to r = mean every year, which is
+     precisely FIRE Lab.
+  ------------------------------------------------------------------------- */
+  function lognormal(mean, vol) {
+    var m1 = 1 + mean;
+    if (!(m1 > 0.01)) m1 = 0.01;
+    if (!(vol > 0)) return { mu: Math.log(m1), sigma: 0, geo: m1 - 1 };
+    var s2 = Math.log(1 + (vol * vol) / (m1 * m1));
+    var mu = Math.log(m1) - s2 / 2;
+    return { mu: mu, sigma: Math.sqrt(s2), geo: Math.exp(mu) - 1 };
+  }
+
+  /* Going the other way: you gave a compound rate and a volatility, and the
+     engine needs the arithmetic mean that implies. Solve exp(s²) = u from
+     (1+g)² u (u−1) = vol², then mean = (1+g)·√u − 1. */
+  function arithFromCagr(geo, vol) {
+    var g1 = 1 + geo;
+    if (!(vol > 0) || !(g1 > 0.01)) return geo;
+    var k = (vol * vol) / (g1 * g1);
+    var u = (1 + Math.sqrt(1 + 4 * k)) / 2;
+    return g1 * Math.sqrt(u) - 1;
+  }
+
+  /* ---- an illustrative Indian equity series -----------------------------
+     Calendar-year returns for a broad Indian large-cap index, 1991 to 2024,
+     rounded to whole percent.
+
+     ILLUSTRATIVE, NOT AUTHORITATIVE. It is typed into this file from the
+     shape of the record — it is not sourced from a data vendor, it is price
+     only (no dividends), and nothing fetches or checks it, because this app
+     never talks to the network. Use it for what it is honestly good for: the
+     texture of a real return history — that crashes are deeper than any
+     normal distribution allows, that they cluster, and that the recovery
+     usually arrives in a lump. Do not use its level as an expectation. It
+     starts in 1991, which is about the most flattering year available.
+  ------------------------------------------------------------------------- */
+  var SERIES = [
+     0.82,  0.37,  0.28,  0.17, -0.21, -0.01,  0.19, -0.16,  0.64, -0.21,
+    -0.18,  0.04,  0.73,  0.13,  0.42,  0.47,  0.47, -0.52,  0.81,  0.17,
+    -0.25,  0.26,  0.09,  0.30, -0.05,  0.02,  0.28,  0.06,  0.14,  0.16,
+     0.22,  0.04,  0.19,  0.08
+  ];
+  var SERIES_FROM = 1991;
+  var SERIES_NAME = 'Indian large-cap, ' + SERIES_FROM + '–' + (SERIES_FROM + SERIES.length - 1);
+
+  function stats(a) {
+    var n = a.length, i, s = 0, prod = 0;
+    for (i = 0; i < n; i++) { s += a[i]; prod += Math.log(Math.max(0.05, 1 + a[i])); }
+    var mean = s / n, v = 0;
+    for (i = 0; i < n; i++) v += (a[i] - mean) * (a[i] - mean);
+    return {
+      n: n, mean: mean,
+      sd: Math.sqrt(v / n),
+      geo: Math.exp(prod / n) - 1,
+      min: Math.min.apply(null, Array.prototype.slice.call(a)),
+      max: Math.max.apply(null, Array.prototype.slice.call(a))
+    };
+  }
+
+  /* The series, optionally shifted so its average matches the one you typed.
+     An additive shift moves the level and leaves the shape alone: the same
+     drawdowns, the same clustering, the same order — just not 1991's luck. */
+  function seriesFor(p) {
+    var base = SERIES, out = new Float64Array(base.length), i;
+    var shift = p.recentre ? p.mean - stats(base).mean : 0;
+    for (i = 0; i < base.length; i++) out[i] = Math.max(-0.95, base[i] + shift);
+    return out;
+  }
+
+  /* ---- one path's worth of annual returns ------------------------------- */
+  function drawReturns(p, i, out, off) {
+    var rng = streamFor(p.seed, i), y, n = p.years;
+    if (p.model === 'block') {
+      /* Circular block bootstrap: pick a start year at random, take the next
+         B years in the order they actually happened, wrap at the end. B = 1
+         is plain resampling with the memory taken out. */
+      var s = p.series, L = s.length, B = Math.max(1, Math.min(p.block, L));
+      y = 0;
+      while (y < n) {
+        var start = Math.floor(rng() * L) % L;
+        for (var k = 0; k < B && y < n; k++, y++) out[off + y] = s[(start + k) % L];
+      }
+    } else {
+      var nrm = normals(rng), mu = p.ln.mu, sg = p.ln.sigma;
+      for (y = 0; y < n; y++) {
+        var r = Math.exp(mu + sg * nrm()) - 1;
+        out[off + y] = r < -0.95 ? -0.95 : r;
+      }
+    }
+  }
+
+  /* ---- the projection ---------------------------------------------------
+     Monthly compounding inside each year at one annual return per year, in
+     FIRE Lab's order: grow, add the SIP, take the withdrawal, clamp at zero.
+
+     The whole-year closed form is used whenever the year cannot end below
+     zero — with a constant monthly flow the balance is monotone, so a
+     positive close means it never touched zero on the way. Only years that
+     might deplete pay for the month-by-month walk. That is what makes a few
+     thousand paths and a whole withdrawal-rate sweep feel instant.
+  ------------------------------------------------------------------------- */
+  function sipAt(p, y) {
+    if (!(p.sipMonthly > 0) || y < p.sipStart || y > p.sipStop) return 0;
+    return p.sipMonthly * Math.pow(1 + p.sipStep, Math.floor((y - p.sipStart) / Math.max(1, p.sipEvery)));
+  }
+
+  function walk(p, rets, off, y0, c0, rate, out, corpusOut) {
+    var c = c0, dep = -1, fi = -1, atRet = -1, first = 0;
+    var infl = p.inflation, Y = p.years;
+    var idx = Math.pow(1 + infl, y0);                  /* price index at y0 */
+    var idxRet = Math.pow(1 + infl, p.wdStart);        /* ...at the day you stop */
+    var fiNeed = p.spendToday * p.fiMultiple;
+    for (var y = y0; y < Y; y++) {
+      if (y === p.wdStart) atRet = c;
+      var g = 1 + rets[off + y];
+      if (g < 0.05) g = 0.05;
+      var mr = Math.pow(g, 1 / M) - 1;
+
+      var sipM = sipAt(p, y);
+      var wd = 0;
+      if (p.withdraw && y >= p.wdStart) {
+        if (rate != null) {
+          if (y === p.wdStart) first = rate * c;
+          wd = first * idx / idxRet;
+        } else {
+          wd = p.wdAnnual * idx;
+        }
+      }
+      var wdM = wd / M, f = sipM - wdM;
+
+      var end = c * g + f * (mr > 1e-12 ? (g - 1) / mr : M);
+      if (end > 0) {
+        c = end;
+      } else {
+        for (var m = 0; m < M; m++) {
+          c += mr * c;
+          if (sipM > 0) c += sipM;
+          if (wdM > 0) c -= Math.min(wdM, Math.max(0, c));
+          if (c <= 0) { c = 0; if (dep < 0 && p.withdraw && y >= p.wdStart) dep = y; }
+        }
+      }
+      if (corpusOut) corpusOut[off + y] = c;
+      if (fi < 0 && fiNeed > 0 && c >= fiNeed * idx) fi = y;
+      idx *= (1 + infl);
+    }
+    out.ending = c; out.dep = dep; out.fi = fi; out.atRet = atRet < 0 ? c : atRet;
+    return out;
+  }
+
+  /* ---- a run, in chunks -------------------------------------------------
+     The caller drives this a slice at a time so the page keeps painting.
+     Returns are stored as they are drawn: the withdrawal-rate sweep then
+     re-runs the identical futures against different spending, which is the
+     only way that comparison is like-for-like.
+  ------------------------------------------------------------------------- */
+  function createRun(p) {
+    var n = p.paths, Y = p.years;
+    return {
+      p: p, i: 0, n: n, years: Y,
+      rets: new Float64Array(n * Y),
+      corpus: new Float64Array(n * Y),
+      ending: new Float64Array(n),
+      atRet: new Float64Array(n),
+      dep: new Int32Array(n),
+      fi: new Int32Array(n)
+    };
+  }
+
+  function advance(run, count) {
+    var p = run.p, i = run.i, stop = Math.min(run.n, i + count), o = {};
+    for (; i < stop; i++) {
+      var off = i * run.years;
+      drawReturns(p, i, run.rets, off);
+      walk(p, run.rets, off, 0, p.lumpSum, p.wdMode === 'rate' ? p.wdRate : null, o, run.corpus);
+      run.ending[i] = o.ending; run.atRet[i] = o.atRet; run.dep[i] = o.dep; run.fi[i] = o.fi;
+    }
+    run.i = i;
+    return i >= run.n;
+  }
+
+  /* ---- summarising ------------------------------------------------------ */
+  var PCTS = [5, 10, 25, 50, 75, 90, 95];
+
+  function quantile(sorted, q) {
+    var n = sorted.length;
+    if (!n) return 0;
+    var idx = (n - 1) * q, lo = Math.floor(idx), hi = Math.ceil(idx);
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
+  }
+
+  function median(arr) {
+    if (!arr.length) return null;
+    var a = arr.slice().sort(function (x, y) { return x - y; });
+    return quantile(a, 0.5);
+  }
+
+  function histogram(sorted, bins) {
+    var n = sorted.length;
+    var hi = quantile(sorted, 0.97);
+    if (!(hi > 0)) hi = Math.max(1, sorted[n - 1] || 1);
+    var w = hi / bins, centres = [], share = new Array(bins).fill(0), i;
+    for (i = 0; i < n; i++) {
+      var b = Math.floor(sorted[i] / w);
+      if (b >= bins) b = bins - 1;
+      if (b < 0) b = 0;
+      share[b] += 1 / n;
+    }
+    for (i = 0; i < bins; i++) centres.push((i + 0.5) * w);
+    return { centres: centres, share: share, width: w, top: hi };
+  }
+
+  function summarise(run) {
+    var n = run.i, Y = run.years, p = run.p, i, y;
+    var col = new Float64Array(n), bands = {}, k;
+    for (k = 0; k < PCTS.length; k++) bands[PCTS[k]] = new Array(Y);
+    for (y = 0; y < Y; y++) {
+      for (i = 0; i < n; i++) col[i] = run.corpus[i * Y + y];
+      var s = col.slice(0, n).sort();
+      for (k = 0; k < PCTS.length; k++) bands[PCTS[k]][y] = quantile(s, PCTS[k] / 100);
+    }
+
+    var endSorted = run.ending.slice(0, n).sort();
+    var endPct = {};
+    for (k = 0; k < PCTS.length; k++) endPct[PCTS[k]] = quantile(endSorted, PCTS[k] / 100);
+
+    var fails = [], fiYears = [], atRet = [];
+    for (i = 0; i < n; i++) {
+      if (run.dep[i] >= 0) fails.push(run.dep[i]);
+      if (run.fi[i] >= 0) fiYears.push(run.fi[i]);
+      atRet.push(run.atRet[i]);
+    }
+
+    return {
+      n: n, years: Y, bands: bands, endPct: endPct,
+      hist: histogram(endSorted, 18),
+      success: p.withdraw ? 1 - fails.length / n : 1,
+      failures: fails.length,
+      depMedian: median(fails), depP10: fails.length ? quantile(fails.slice().sort(function (a, b) { return a - b; }), 0.1) : null,
+      depEarliest: fails.length ? Math.min.apply(null, fails) : null,
+      fiMedian: fiYears.length ? median(fiYears) : null,
+      fiShare: fiYears.length / n,
+      atRetMedian: median(atRet)
+    };
+  }
+
+  /* ---- withdrawal rates -------------------------------------------------
+     Success at a rate, re-running only the drawdown years off each path's
+     own corpus on the day it stopped. Same futures, different spending.
+  ------------------------------------------------------------------------- */
+  function successAt(run, rate, cap) {
+    var p = run.p, n = Math.min(cap || run.i, run.i), ok = 0, o = {};
+    if (!p.withdraw || !n) return 1;
+    for (var i = 0; i < n; i++) {
+      walk(p, run.rets, i * run.years, p.wdStart, run.atRet[i], rate, o, null);
+      if (o.dep < 0) ok++;
+    }
+    return ok / n;
+  }
+
+  function sweep(run, cap, from, to, step) {
+    var out = [];
+    for (var r = from; r <= to + 1e-9; r += step) out.push({ rate: r, prob: successAt(run, r, cap) });
+    return out;
+  }
+
+  /* Bisection. Success is monotone non-increasing in the rate — the identical
+     futures, strictly more spending — so halving the interval is valid. 16
+     halvings of a 0–20% bracket land inside 0.0004pp; the returned rate is
+     always the low end, so its measured success is at or above the target. */
+  function solveSWR(run, target, cap, iters) {
+    var lo = 0, hi = 0.20, k;
+    if (!run.p.withdraw) return { rate: null, prob: 1, note: 'nowithdraw' };
+    if (successAt(run, hi, cap) >= target) return { rate: hi, prob: successAt(run, hi, cap), note: 'capped' };
+    if (successAt(run, lo, cap) < target) return { rate: 0, prob: successAt(run, lo, cap), note: 'unreachable' };
+    for (k = 0; k < (iters || 16); k++) {
+      var mid = (lo + hi) / 2;
+      if (successAt(run, mid, cap) >= target) lo = mid; else hi = mid;
+    }
+    return { rate: lo, prob: successAt(run, lo, cap), note: null };
+  }
+
+  /* ---- sequence risk, isolated ------------------------------------------
+     One fixed multiset of annual returns, three orderings. The arithmetic
+     mean is identical by construction and so is the compound growth of the
+     set — reordering cannot change a product. Everything that differs below
+     is sequence risk and nothing else.
+  ------------------------------------------------------------------------- */
+  /* The fixed multiset the reordering demonstration runs on.
+
+     A 51-year horizon does not fit in a 34-year history, so whole copies of
+     the series are laid down and the shortfall is made up from the most
+     recent years. Any such tiling skews the average — which years get used
+     twice is arbitrary and matters — so when the shift is on it is applied
+     to the finished set rather than to the series, pinning the average of
+     what actually gets reordered to the return you typed. Only the level is
+     pinned: the dispersion is history's, and history is more volatile than
+     most people's assumption. */
+  function fixedSet(p) {
+    var s = SERIES, L = s.length, Y = p.years, set = new Float64Array(Y), i = 0, k;
+    while (Y - i >= L) for (k = 0; k < L; k++) set[i++] = s[k];
+    var rem = Y - i;
+    for (k = 0; k < rem; k++) set[i++] = s[L - rem + k];
+    if (p.recentre) {
+      var sh = p.mean - stats(set).mean;
+      for (k = 0; k < Y; k++) set[k] = Math.max(-0.95, set[k] + sh);
+    }
+    return set;
+  }
+
+  function reorder(p) {
+    var Y = p.years, set = fixedSet(p);
+
+    var asc = set.slice().sort();                       /* worst years first */
+    var desc = asc.slice().reverse();                   /* best years first  */
+
+    function one(rets) {
+      var path = new Float64Array(Y), o = {};
+      walk(p, rets, 0, 0, p.lumpSum, p.wdMode === 'rate' ? p.wdRate : null, o, path);
+      return { rets: Array.prototype.slice.call(rets), path: path, ending: o.ending, dep: o.dep, atRet: o.atRet };
+    }
+    var st = stats(set);
+    return {
+      actual: one(set), best: one(desc), worst: one(asc),
+      mean: st.mean, geo: st.geo, sd: st.sd, n: Y, tiled: Y > p.series.length
+    };
+  }
+
+  root.PATHS = {
+    mulberry32: mulberry32, streamFor: streamFor, normals: normals,
+    lognormal: lognormal, arithFromCagr: arithFromCagr,
+    SERIES: SERIES, SERIES_FROM: SERIES_FROM, SERIES_NAME: SERIES_NAME,
+    stats: stats, seriesFor: seriesFor, drawReturns: drawReturns,
+    sipAt: sipAt, walk: walk, fixedSet: fixedSet,
+    createRun: createRun, advance: advance, summarise: summarise,
+    quantile: quantile, median: median, histogram: histogram,
+    successAt: successAt, sweep: sweep, solveSWR: solveSWR, reorder: reorder,
+    PCTS: PCTS
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script>
+(function () {
+'use strict';
+var Kit = window.Kit, Viz = window.Viz, P = window.PATHS;
+var Store = Kit.Store, KEY = 'firelab.paths.v1';
+var drawChart = Viz.drawChart, legend = Viz.legend;
+var fmtShort = Kit.fmtShort, pct = Kit.pct, words = Kit.words, css = Kit.css, toast = Kit.toast;
+var $ = Kit.$, $$ = Kit.$$;
+
+/* Nominal rupees over a fifty-year horizon are unreadable — a ₹120 Cr median
+   means nothing to anyone. Today's ₹ is the default; the other basis is a
+   click away for whoever wants the headline number. */
+var view = { real: true };
+var LAST = null;
+
+/* ---------------- read UI ---------------- */
+function readUI() {
+  var s = { seg: {}, chk: {} };
+  $$('.inp[id]').forEach(function (e) { if (e.type !== 'text') s[e.id] = +e.value || 0; });
+  $$('[data-seg]').forEach(function (g) {
+    var on = $('[aria-pressed="true"]', g);
+    s.seg[g.id] = on ? on.dataset.v : g.querySelector('button').dataset.v;
+  });
+  $$('.sw input[type=checkbox]').forEach(function (c) { s.chk[c.id] = c.checked; });
+  return s;
+}
+
+function toParams(s) {
+  var years = Math.max(2, Math.round(s.pToAge - s.pAge) + 1);
+  var vol = Math.max(0, s.pVol / 100);
+  var typed = s.pMean / 100;
+  /* The engine is parameterised by the arithmetic mean throughout. If you
+     told it a compound rate, convert here, once, and say so in the UI. */
+  var mean = s.seg.pMeanKind === 'cagr' ? P.arithFromCagr(typed, vol) : typed;
+  var wdStart = Math.max(0, Math.round(s.pWdAge - s.pAge));
+
+  var p = {
+    years: years, currentAge: s.pAge, inflation: s.pInflation / 100,
+    lumpSum: s.pLump,
+    sipMonthly: s.pSip, sipStep: s.pSipStep / 100, sipEvery: 1,
+    sipStart: 0, sipStop: Math.max(0, Math.round(s.pSipStopAge - s.pAge)),
+    wdStart: wdStart, withdraw: wdStart < years,
+    wdMode: s.seg.pWdMode, wdAnnual: s.pSpend, wdRate: s.pWdRate / 100,
+    spendToday: s.pSpend, fiMultiple: s.pFiMultiple,
+    model: s.seg.pModel, mean: mean, vol: vol, meanTyped: typed, meanKind: s.seg.pMeanKind,
+    block: s.pBlock,
+    /* Shifting only means anything against the historical series; when you are
+       drawing from a distribution the sequence-risk demo below should still be
+       anchored on the return you typed, so it is always shifted there. */
+    recentre: s.seg.pModel === 'block' ? !!s.chk.pRecentre : true,
+    seed: Math.abs(Math.round(s.pSeed)) % 4294967296,
+    paths: Math.max(100, Math.min(20000, Math.round(s.pPaths))),
+    target: s.pTarget / 100
+  };
+  p.ln = P.lognormal(p.mean, p.vol);
+  p.series = P.seriesFor(p);
+  /* "Years to FI" is corpus against a multiple of spending. In "% of corpus"
+     mode there is no rupee spend to take a multiple of, so the milestone is
+     switched off rather than invented. */
+  if (p.wdMode === 'rate') p.spendToday = 0;
+  return p;
+}
+
+function applyConditionals(s) {
+  $$('[data-when]').forEach(function (e) {
+    var q = e.dataset.when.split('='), k = q[0], v = q[1], on;
+    if (s.seg[k] !== undefined) on = s.seg[k] === v;
+    else if (s.chk[k] !== undefined) on = s.chk[k] === (v === '1');
+    else on = true;
+    e.style.display = on ? '' : 'none';
+  });
+}
+
+/* ---------------- persistence ---------------- */
+function save() {
+  var d = { v: 1, fields: {}, seg: {}, chk: {}, view: view };
+  $$('.inp[id]').forEach(function (e) { if (e.type !== 'text') d.fields[e.id] = e.value; });
+  $$('[data-seg]').forEach(function (g) { var on = $('[aria-pressed="true"]', g); d.seg[g.id] = on ? on.dataset.v : null; });
+  $$('.sw input[type=checkbox]').forEach(function (c) { d.chk[c.id] = c.checked; });
+  Store.set(KEY, JSON.stringify(d));
+}
+function load() {
+  var raw = Store.get(KEY);
+  if (!raw) return false;
+  try {
+    var d = JSON.parse(raw);
+    Object.keys(d.fields || {}).forEach(function (k) { var e = $('#' + k); if (e) e.value = d.fields[k]; });
+    Object.keys(d.seg || {}).forEach(function (k) { setSeg(k, d.seg[k]); });
+    Object.keys(d.chk || {}).forEach(function (k) { var e = $('#' + k); if (e) e.checked = !!d.chk[k]; });
+    if (d.view && d.view.real != null) view.real = !!d.view.real;
+    return true;
+  } catch (e) { return false; }
+}
+function setSeg(id, v) {
+  var g = $('#' + id); if (!g || !v) return;
+  $$('button', g).forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === v); });
+}
+
+/* ---------------- handoff with the rest of the suite --------------------
+   FIRE Lab already knows your age, spend, corpus and SIP. Read them rather
+   than making you type them again; publish back the two figures only a
+   Monte Carlo can produce.
+------------------------------------------------------------------------- */
+function renderFromFire() {
+  var prof = Kit.profile.get(), host = $('#fromFire');
+  if (!prof || (prof.currentAge == null && prof.returnAccum == null)) { host.hidden = true; return; }
+  host.hidden = false;
+  var chips = [];
+  if (prof.currentAge) chips.push(['Age', prof.currentAge]);
+  if (prof.annualExpenses) chips.push(['Annual spend', fmtShort(prof.annualExpenses)]);
+  if (prof.corpusNow) chips.push(['Corpus today', fmtShort(prof.corpusNow)]);
+  if (prof.sipMonthly) chips.push(['SIP', fmtShort(prof.sipMonthly) + '/mo']);
+  if (prof.inflation) chips.push(['Inflation', prof.inflation + '%']);
+  if (prof.returnAccum) chips.push(['Return', prof.returnAccum + '%']);
+  if (prof.fiAge) chips.push(['FI at', 'age ' + prof.fiAge]);
+  $('#fromFireChips').innerHTML = chips.map(function (c) {
+    return '<span class="chip"><span class="k">' + c[0] + '</span><span class="v">' + c[1] + '</span></span>';
+  }).join('');
+}
+
+function pullFromFire(silent) {
+  var prof = Kit.profile.get();
+  if (!prof || prof.currentAge == null) return false;
+  function set(id, v) { var e = $('#' + id); if (e && v != null && isFinite(v) && v > 0) e.value = v; }
+  set('pAge', prof.currentAge);
+  set('pLump', prof.corpusNow);
+  set('pSip', prof.sipMonthly);
+  set('pSpend', prof.annualExpenses);
+  set('pInflation', prof.inflation);
+  set('pMean', prof.returnAccum);
+  /* FIRE Lab's return is a single compounding rate — it is applied to every
+     year, not averaged over them. Bringing it across as the arithmetic mean
+     would silently make the plan richer, so it lands in the compound box. */
+  if (prof.returnAccum) setSeg('pMeanKind', 'cagr');
+  if (prof.fiAge) { set('pWdAge', prof.fiAge); set('pSipStopAge', prof.fiAge); }
+  if (!silent) toast('Pulled from your plan');
+  return true;
+}
+
+function publish(p, res, swr) {
+  Kit.profile.patch('paths', {
+    successProb: Math.round(res.success * 1000) / 10,
+    safeWithdrawalRate: swr && swr.rate != null ? Math.round(swr.rate * 1000) / 10 : null,
+    monteCarloPaths: p.paths,
+    monteCarloSeed: p.seed
+  });
+}
+
+/* ---------------- hints on the assumptions page ---------------- */
+function hints(s, p) {
+  $('#lumpWords').textContent = s.pLump ? '≈ ' + words(s.pLump) + ' rupees.' : 'Starting from zero.';
+
+  var yrs = Math.max(0, s.pSipStopAge - s.pAge);
+  $('#sipWords').innerHTML = s.pSip > 0
+    ? 'Stepping up ' + pct(p.sipStep, 0) + ' a year, the SIP is <b>' + fmtShort(P.sipAt(p, Math.max(0, yrs - 1))) +
+      '</b> a month in the final year, and you will have put in about ' + fmtShort(totalSip(p)) + ' altogether.'
+    : 'No SIP — the corpus grows on what it already holds.';
+
+  var st = P.stats(p.series), raw = P.stats(P.SERIES);
+  $('#pSeriesName').value = P.SERIES_NAME;
+  $('#seriesWords').innerHTML = 'The series as typed averages <b>' + pct(raw.mean, 1) + '</b> a year and compounds at ' +
+    pct(raw.geo, 1) + ', with a ' + pct(raw.sd, 0) + ' standard deviation and a worst year of ' + pct(raw.min, 0) +
+    '. That average owes a lot to starting in ' + P.SERIES_FROM + '. ' +
+    (p.recentre
+      ? 'Shifted to your ' + pct(p.mean, 1) + ', it now averages <b>' + pct(st.mean, 1) + '</b> and compounds at ' +
+        pct(st.geo, 1) + ' — same crashes, same order, different luck.'
+      : 'You are running it unshifted, so your average return above is ignored in this mode.');
+
+  var g = p.ln.geo, n = p.years - 1;
+  var naive = p.lumpSum * Math.pow(1 + p.mean, n), real = p.lumpSum * Math.pow(1 + g, n);
+  $('#meanLabel').textContent = p.meanKind === 'cagr' ? 'Compound annual return' : 'Average annual return';
+  $('#meanWords').innerHTML = p.vol > 0
+    ? (p.meanKind === 'cagr'
+        ? 'A ' + pct(p.meanTyped, 1) + ' compound rate with ' + pct(p.vol, 0) + ' volatility needs an arithmetic average of <b>' +
+          pct(p.mean, 1) + '</b> to produce it. That is the number the draw uses.'
+        : 'An average of ' + pct(p.mean, 1) + ' with ' + pct(p.vol, 0) + ' volatility compounds at about <b>' + pct(g, 1) +
+          '</b>, not ' + pct(p.mean, 1) + '. Over ' + n + ' years that gap is the difference between ' + fmtShort(naive) +
+          ' and ' + fmtShort(real) + ' on today\'s corpus alone — which is why the two boxes above are worth getting right.')
+    : 'With no volatility every path is the same path, and this reduces to exactly what FIRE Lab draws. Useful as a check.';
+
+  $('#wdWords').innerHTML = !p.withdraw
+    ? 'You never start drawing inside this horizon, so every path "succeeds" by default. Lower the age above to make this page mean anything.'
+    : (p.wdMode === 'amount'
+        ? 'At ' + pct(p.inflation, 1) + ' inflation, ' + fmtShort(p.wdAnnual) + ' today is <b>' +
+          fmtShort(p.wdAnnual * Math.pow(1 + p.inflation, p.wdStart)) + '</b> in the year you turn ' + s.pWdAge +
+          ', and ' + fmtShort(p.wdAnnual * Math.pow(1 + p.inflation, p.years - 1)) + ' by ' + s.pToAge + '.'
+        : 'The first year\'s draw is ' + pct(p.wdRate, 1) + ' of whatever the corpus is at ' + s.pWdAge +
+          ' — a different rupee amount on every path — and rises with inflation after that.');
+
+  $('#runWords').innerHTML = LAST
+    ? '<b>' + Kit.inr.format(LAST.p.paths) + ' paths</b> over ' + LAST.p.years + ' years, seed ' + LAST.p.seed +
+      ', last run took ' + Math.round(LAST.ms) + ' ms.'
+    : '';
+}
+
+function totalSip(p) {
+  var t = 0;
+  for (var y = 0; y <= p.sipStop; y++) t += P.sipAt(p, y) * 12;
+  return t;
+}
+
+/* ---------------- outcomes ---------------- */
+function scale(p, arr) {
+  if (!view.real) return arr;
+  return arr.map(function (v, y) { return v / Math.pow(1 + p.inflation, y); });
+}
+function scaleEnd(p, v) {
+  return view.real ? v / Math.pow(1 + p.inflation, p.years - 1) : v;
+}
+
+function renderOutcomes(s, p, res, swr, sw, ro) {
+  var C1 = css('--s1'), C2 = css('--s2'), C3 = css('--s3'), CRIT = css('--crit'), WARN = css('--warn'), INK3 = css('--ink-3');
+  var ages = [];
+  for (var y = 0; y < p.years; y++) ages.push(p.currentAge + y);
+
+  $('#runChip').textContent = Kit.inr.format(p.paths) + ' paths · ' + Math.round(LAST.ms) + ' ms';
+  $('#seedChip').textContent = 'seed ' + p.seed;
+
+  /* ---- hero: the probability, and what it is not ---- */
+  var prob = res.success, hero = $('#hero');
+  hero.className = 'hero ' + (!p.withdraw ? '' : prob >= p.target ? 'ok' : prob < 0.6 ? 'miss' : '');
+  hero.innerHTML = !p.withdraw
+    ? '<div class="kicker">Nothing is being drawn</div>' +
+      '<div class="fig">—</div>' +
+      '<div class="cap">You start withdrawing at ' + s.pWdAge + ', past the end of this horizon. There is no way to run out, so there is no probability to report.</div>'
+    : '<div class="kicker">Chance the money lasts to ' + s.pToAge + '</div>' +
+      '<div class="fig">' + (prob * 100).toFixed(1) + '<span class="u">%</span></div>' +
+      '<div class="cap">In <b>' + Kit.inr.format(Math.round(prob * res.n)) + ' of ' + Kit.inr.format(res.n) +
+        '</b> modelled futures the corpus was never exhausted. ' +
+        (res.failures
+          ? 'In the other ' + Kit.inr.format(res.failures) + ' it ran out — half of them by age <b>' +
+            Math.round(p.currentAge + res.depMedian) + '</b>, the earliest at ' + (p.currentAge + res.depEarliest) + '.'
+          : 'None ran out — on these assumptions, at this spending, the horizon is not the binding constraint.') +
+      '</div>';
+
+  /* ---- tiles ---- */
+  var e50 = scaleEnd(p, res.endPct[50]), e10 = scaleEnd(p, res.endPct[10]), e90 = scaleEnd(p, res.endPct[90]);
+  var impliedRate = p.wdMode === 'rate' ? p.wdRate
+    : (res.atRetMedian > 0 ? p.wdAnnual * Math.pow(1 + p.inflation, p.wdStart) / res.atRetMedian : null);
+  var basis = view.real ? ", today's ₹" : '';
+  var tiles = [
+    { t: 'Median ending wealth' + basis, v: fmtShort(e50), d: 'p10 ' + fmtShort(e10) + ' · p90 ' + fmtShort(e90) },
+    { t: 'Bad-but-not-rare case' + basis, v: fmtShort(e10), d: '1 path in 10 ends below this' },
+    { t: 'Safe rate at ' + pct(p.target, 0),
+      v: swr.rate == null ? '—' : swr.note === 'unreachable' ? 'None' : pct(swr.rate, 2),
+      d: swr.note === 'unreachable' ? 'even drawing nothing misses the target'
+        : swr.note === 'capped' ? 'still succeeding at 20%'
+        : (impliedRate != null ? 'you are drawing ' + pct(impliedRate, 2) : 'of the corpus at ' + s.pWdAge) },
+    { t: 'Median years to FI', v: res.fiMedian == null ? '—' : Math.round(res.fiMedian) + ' yr',
+      d: res.fiMedian == null ? (p.wdMode === 'rate' ? 'needs a rupee spend to date' : 'not reached in half the paths')
+        : 'age ' + Math.round(p.currentAge + res.fiMedian) + ' · at ' + s.pFiMultiple + '× spending' }
+  ];
+  $('#tiles').innerHTML = tiles.map(function (x) {
+    return '<div class="tile"><div class="t">' + x.t + '</div><div class="v">' + x.v + '</div><div class="d">' + x.d + '</div></div>';
+  }).join('');
+
+  /* ---- sequence risk: the same years, reordered ---- */
+  var cols = [
+    { k: 'best', l: 'Best years first', c: C3, r: ro.best },
+    { k: 'actual', l: 'As they happened', c: C1, r: ro.actual },
+    { k: 'worst', l: 'Worst years first', c: CRIT, r: ro.worst }
+  ];
+  var bestEnd = Math.max.apply(null, cols.filter(function (x) { return x.r.dep < 0; }).map(function (x) { return x.r.ending; }).concat([-1]));
+  $('#ord').innerHTML = cols.map(function (x) {
+    var end = scaleEnd(p, x.r.ending);
+    var cls = x.r.dep >= 0 ? ' lose' : (x.r.ending === bestEnd && p.withdraw ? ' win' : '');
+    return '<div class="ordcol' + cls + '">' +
+      '<div class="h"><span class="d" style="background:' + x.c + '"></span>' + x.l + '</div>' +
+      '<div class="n">' + (x.r.dep >= 0 ? 'Ran out' : fmtShort(end)) + '</div>' +
+      '<div class="s">' + (x.r.dep >= 0
+        ? 'at age ' + (p.currentAge + x.r.dep) + ', ' + (p.years - 1 - x.r.dep) + ' years short'
+        : 'left at ' + (p.currentAge + p.years - 1)) + '</div>' +
+    '</div>';
+  }).join('');
+
+  /* Best-first can end a hundred times above worst-first, so this one is on a
+     log axis — which needs two guards. A floor, because a path that empties
+     passes through absurdly small positive balances on the way and one of
+     those would stretch the axis over a dozen meaningless decades; anything
+     under a tenth of the starting corpus is drawn on the floor, which is
+     where a path that ran out belongs anyway. And a check that the data spans
+     at least one decade, because three paths all sitting on the floor leave a
+     log scale nothing to divide by — that case goes back to linear. */
+  var floorV = Math.max(1000, p.lumpSum / 10);
+  var ordSeries = cols.map(function (x) {
+    return {
+      name: x.l, color: x.c, type: 'line',
+      values: scale(p, Array.prototype.slice.call(x.r.path)).map(function (v) { return Math.max(floorV, v); })
+    };
+  });
+  legend($('#lg-ord'), ordSeries);
+  var vmin = Infinity, vmax = 0;
+  ordSeries.forEach(function (sr) {
+    sr.values.forEach(function (v) { if (v > 0) { if (v < vmin) vmin = v; if (v > vmax) vmax = v; } });
+  });
+  var useLog = isFinite(vmin) && vmax > 0 &&
+    (Math.ceil(Math.log10(vmax)) - Math.floor(Math.log10(vmin))) >= 1;
+  var ordMarks = p.withdraw ? [{ i: p.wdStart, label: 'drawing starts', color: INK3 }] : [];
+  cols.forEach(function (x) {
+    if (x.r.dep >= 0) ordMarks.push({ i: x.r.dep, label: 'out at ' + (p.currentAge + x.r.dep), color: x.c });
+  });
+  drawChart($('#c-ord'), {
+    x: ages, series: ordSeries, height: 250, log: useLog,
+    xLabel: function (i) { return ages[i]; },
+    xTip: function (i) { return 'age ' + ages[i]; },
+    tip: $('#t-ord'),
+    markers: ordMarks,
+    extraTip: function (i) {
+      return '<div class="tr" style="border-top:1px solid var(--hair);margin-top:5px;padding-top:5px">Return that year' +
+        '<b>' + pct(ro.actual.rets[i], 0) + ' / ' + pct(ro.best.rets[i], 0) + ' / ' + pct(ro.worst.rets[i], 0) + '</b></div>';
+    }
+  });
+  var spread = Math.abs(ro.best.ending - ro.worst.ending);
+  $('#ordNote').innerHTML = 'All three run on the same ' + ro.n + ' returns: average <b>' + pct(ro.mean, 1) +
+    '</b>, compound <b>' + pct(ro.geo, 1) + '</b>, standard deviation ' + pct(ro.sd, 0) + ' — identical in every ordering' +
+    (ro.tiled ? ', and extended past the ' + P.SERIES.length + '-year series with its most recent years' : '') + '. ' +
+    (ro.sd > p.vol + 0.02 ? 'History is more volatile than the ' + pct(p.vol, 0) + ' you typed, so this is a harsher test than the run above. ' : '') +
+    (p.withdraw
+      ? 'The gap between them at ' + (p.currentAge + p.years - 1) + ' is ' + fmtShort(scaleEnd(p, spread)) +
+        '. Nobody earned a different return; one of them just met the bad years while selling. Note the direction: ' +
+        'while you are still investing the order runs the other way, because the best years arrive when the least money is exposed to them.'
+      : 'With nothing being withdrawn and no SIP, order would not matter at all — a product does not care. Set a withdrawal age inside the horizon and watch them separate.');
+
+  /* ---- the fan ---- */
+  var b = res.bands;
+  var f10 = scale(p, b[10]), f25 = scale(p, b[25]), f50 = scale(p, b[50]), f75 = scale(p, b[75]), f90 = scale(p, b[90]);
+  function delta(hi, lo) { return hi.map(function (v, i) { return Math.max(0, v - lo[i]); }); }
+  var fanSeries = [
+    { name: 'base', color: 'none', type: 'stack', opacity: 0, values: f10, hideTip: true },
+    { name: 'p10–p25', color: C1, type: 'stack', opacity: 0.14, values: delta(f25, f10), hideTip: true },
+    { name: 'p25–p75', color: C1, type: 'stack', opacity: 0.30, values: delta(f75, f25), hideTip: true },
+    { name: 'p75–p90', color: C1, type: 'stack', opacity: 0.14, values: delta(f90, f75), hideTip: true },
+    { name: 'Median path', color: C1, type: 'line', width: 2.4, values: f50, endLabel: true }
+  ];
+  legend($('#lg-fan'), [
+    { name: 'Median path', color: C1 },
+    { name: 'Middle half', color: C1, sq: true },
+    { name: '8 paths in 10', color: C1, sq: true }
+  ]);
+  drawChart($('#c-fan'), {
+    x: ages, series: fanSeries, height: 260,
+    xLabel: function (i) { return ages[i]; },
+    xTip: function (i) { return 'age ' + ages[i]; },
+    tip: $('#t-fan'),
+    markers: p.withdraw ? [{ i: p.wdStart, label: 'drawing starts', color: INK3 }] : [],
+    extraTip: function (i) {
+      return '<div class="tr">p90<b>' + fmtShort(f90[i]) + '</b></div>' +
+             '<div class="tr">p25<b>' + fmtShort(f25[i]) + '</b></div>' +
+             '<div class="tr">p10<b>' + fmtShort(f10[i]) + '</b></div>';
+    }
+  });
+  miniTable('tb-fan', ['Age', 'p10', 'p25', 'Median', 'p75', 'p90'], ages.map(function (a, i) {
+    return [a, fmtShort(f10[i]), fmtShort(f25[i]), fmtShort(f50[i]), fmtShort(f75[i]), fmtShort(f90[i])];
+  }).filter(function (r, i) { return i % 2 === 0 || i === ages.length - 1; }));
+
+  /* ---- ending wealth distribution ---- */
+  var h = res.hist;
+  var centres = view.real ? h.centres.map(function (v) { return scaleEnd(p, v); }) : h.centres;
+  var histSeries = [{ name: 'Share of paths', color: C2, type: 'area', opacity: 0.2, values: h.share }];
+  legend($('#lg-hist'), [{ name: 'Share of paths ending here', color: C2, sq: true }]);
+  var medBin = Math.min(h.share.length - 1, Math.floor(res.endPct[50] / h.width));
+  var p10Bin = Math.min(h.share.length - 1, Math.floor(res.endPct[10] / h.width));
+  drawChart($('#c-hist'), {
+    x: centres, series: histSeries, height: 220,
+    yFmt: function (v) { return (v * 100).toFixed(0) + '%'; },
+    tipFmt: function (v) { return (v * 100).toFixed(1) + '% of paths'; },
+    xLabel: function (i) { return Kit.fmtShortBare(centres[i]); },
+    xTip: function (i) { return 'ending near ' + fmtShort(centres[i]); },
+    tip: $('#t-hist'), padL: 40,
+    markers: [
+      { i: medBin, label: 'median', color: C1 },
+      { i: p10Bin, label: 'p10', color: WARN }
+    ]
+  });
+  miniTable('tb-hist', ['Percentile', 'Ending wealth', "In today's ₹"], P.PCTS.map(function (q) {
+    return ['p' + q, fmtShort(res.endPct[q]), fmtShort(res.endPct[q] / Math.pow(1 + p.inflation, p.years - 1))];
+  }));
+
+  /* ---- success against the withdrawal rate ---- */
+  if (p.withdraw && sw.length) {
+    var swSeries = [{ name: 'Chance of lasting', color: C3, type: 'area', opacity: 0.16, values: sw.map(function (x) { return x.prob; }) }];
+    legend($('#lg-swr'), swSeries);
+    var solvedIdx = null, drawIdx = null, bestD = 1e9, bestS = 1e9;
+    sw.forEach(function (x, i) {
+      if (swr.rate != null && Math.abs(x.rate - swr.rate) < bestS) { bestS = Math.abs(x.rate - swr.rate); solvedIdx = i; }
+      if (impliedRate != null && Math.abs(x.rate - impliedRate) < bestD) { bestD = Math.abs(x.rate - impliedRate); drawIdx = i; }
+    });
+    var mk = [];
+    if (solvedIdx != null && swr.note == null) mk.push({ i: solvedIdx, label: 'safe ' + pct(swr.rate, 1), color: C3, dotV: sw[solvedIdx].prob });
+    if (drawIdx != null) mk.push({ i: drawIdx, label: 'yours ' + pct(impliedRate, 1), color: C2, dotV: sw[drawIdx].prob });
+    drawChart($('#c-swr'), {
+      x: sw, series: swSeries, height: 220,
+      yFmt: function (v) { return Math.round(v * 100) + '%'; },
+      tipFmt: function (v) { return (v * 100).toFixed(1) + '%'; },
+      xLabel: function (i) { return (sw[i].rate * 100).toFixed(1) + '%'; },
+      xTip: function (i) { return 'drawing ' + pct(sw[i].rate, 2) + ' a year'; },
+      tip: $('#t-swr'), padL: 40,
+      refs: [{ v: p.target, label: 'target ' + pct(p.target, 0), color: css('--ink-3') }],
+      markers: mk
+    });
+  } else {
+    drawChart($('#c-swr'), { x: [0, 1], series: [{ name: '', color: css('--axis'), type: 'line', values: [0, 0] }], height: 120, xLabel: function () { return ''; }, xTip: function () { return ''; } });
+    $('#lg-swr').innerHTML = '<span style="font-size:12px;color:var(--ink-3)">Nothing is withdrawn inside the horizon, so there is no rate to solve.</span>';
+  }
+}
+
+function miniTable(id, head, body) {
+  var h = '<table><thead><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>';
+  h += body.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('');
+  $('#' + id).innerHTML = h + '</tbody></table>';
+}
+
+/* ---------------- reading it ---------------- */
+function renderReading(s, p, res, swr, ro) {
+  var out = [], endAge = p.currentAge + p.years - 1;
+  var impliedRate = p.wdMode === 'rate' ? p.wdRate
+    : (res.atRetMedian > 0 ? p.wdAnnual * Math.pow(1 + p.inflation, p.wdStart) / res.atRetMedian : null);
+  /* This page has no nominal/real switch, so every rupee figure on it is in
+     today's money — a ₹15.9 Cr that buys ₹86 L of 2026 groceries explains
+     nothing. Said once in the intro, applied everywhere. */
+  function today(v, y) { return fmtShort(v / Math.pow(1 + p.inflation, y == null ? p.years - 1 : y)); }
+
+  if (!p.withdraw) {
+    out.push({
+      sev: 0, ico: '◇', tone: '--ink-3',
+      nm: 'Nothing is being withdrawn inside this horizon',
+      nt: 'Every path "succeeds" because there is no way to fail. Set a withdrawal age below ' + s.pToAge +
+          ' and the rest of this page starts saying something.',
+      amt: ''
+    });
+  } else {
+    out.push({
+      sev: 0, ico: res.success >= p.target ? '✓' : '!', tone: res.success >= p.target ? '--s3' : res.success < 0.6 ? '--crit' : '--warn',
+      nm: (res.success * 100).toFixed(1) + '% of paths never ran out',
+      nt: 'That is not a ' + (res.success * 100).toFixed(0) + '% chance your plan works. It is the share of ' +
+          Kit.inr.format(res.n) + ' futures drawn from one distribution you chose, on a fixed inflation rate, with no tax and no ' +
+          'change of mind. Treat it as a comparison device — worth ranking two plans by, not worth taking to two decimal places.',
+      amt: res.failures
+        ? 'The ' + Kit.inr.format(res.failures) + ' failures are not evenly spread — the earliest runs out at ' +
+          (p.currentAge + res.depEarliest) + ', half of them by <b>' + Math.round(p.currentAge + res.depMedian) + '</b>.'
+        : 'No path ran out, which usually means the spending is low against the corpus rather than that the model is kind.'
+    });
+  }
+
+  if (p.withdraw) {
+    var gap = Math.abs(ro.best.ending - ro.worst.ending);
+    out.push({
+      sev: 1, ico: '⇅', tone: '--s2',
+      nm: 'The same returns, reordered, ' + (ro.worst.dep >= 0 ? 'are the difference between finishing and running out' : 'change the ending by ' + today(gap)),
+      nt: 'Best-years-first and worst-years-first use one identical set of ' + ro.n + ' annual returns — average ' +
+          pct(ro.mean, 1) + ', compound ' + pct(ro.geo, 1) + ' in both. The average return of your retirement is not what ' +
+          'decides it. The order is, because a bad year while you are selling units removes capital that never gets to recover.',
+      amt: ro.worst.dep >= 0
+        ? 'Worst-first runs out at age <b>' + (p.currentAge + ro.worst.dep) + '</b>; best-first ends with ' + today(ro.best.ending) + '.'
+        : 'Best-first ends at <b>' + today(ro.best.ending) + '</b> against ' + today(ro.worst.ending) + ' worst-first.'
+    });
+  }
+
+  if (p.withdraw && swr.rate != null && swr.note == null) {
+    var head = impliedRate != null && impliedRate > swr.rate;
+    out.push({
+      sev: head ? 1 : 3, ico: '%', tone: head ? '--crit' : '--s3',
+      nm: 'A ' + pct(swr.rate, 2) + ' first-year draw clears ' + pct(p.target, 0) + ' on these assumptions',
+      nt: 'Solved by bisection on the same futures — the rate that spends as much as possible while still leaving ' +
+          pct(p.target, 0) + ' of paths intact to ' + endAge + '. It is struck once, on the corpus you have on the day you stop, ' +
+          'and then rises with inflation. It is not a rule; it is this model\'s answer to your inputs, and it moves with every one of them.',
+      amt: impliedRate != null
+        ? 'You are planning to draw <b>' + pct(impliedRate, 2) + '</b> of the median corpus at ' + s.pWdAge + '. ' +
+          (head ? 'That is above the solved rate — the difference is roughly ' +
+            today(Math.max(0, impliedRate - swr.rate) * res.atRetMedian, p.wdStart) + ' a year of spending.'
+            : 'That leaves headroom of about ' + today(Math.max(0, swr.rate - impliedRate) * res.atRetMedian, p.wdStart) + ' a year.')
+        : 'Measured success at that rate: ' + pct(swr.prob, 1) + '.'
+    });
+  } else if (p.withdraw && swr.note === 'unreachable') {
+    out.push({
+      sev: 1, ico: '%', tone: '--crit',
+      nm: 'No withdrawal rate reaches ' + pct(p.target, 0) + ' here',
+      nt: 'Even drawing nothing at all, more than ' + pct(1 - p.target, 0) + ' of paths fail to hold up — which means something ' +
+          'other than the spending is doing the damage. Usually it is the corpus at the start of the drawdown, not the rate off it.',
+      amt: ''
+    });
+  }
+
+  var g = p.ln.geo;
+  if (p.vol > 0 && p.model === 'iid') {
+    out.push({
+      sev: 2, ico: '∿', tone: '--s1',
+      nm: 'Your ' + pct(p.mean, 1) + ' average compounds at ' + pct(g, 1) + ', and the model uses both',
+      nt: 'Volatility drag is not an opinion — it is what happens when you multiply returns instead of adding them. Down 40% ' +
+          'then up 40% averages zero and leaves you 16% poorer. If you meant ' + pct(p.meanTyped, 1) +
+          ' as the rate your money grows at, switch the toggle above to the compound reading; the engine will raise the ' +
+          'arithmetic mean to match and the answer will not quietly improve.',
+      amt: 'At ' + pct(p.vol, 0) + ' volatility the drag is about ' + pct(p.mean - g, 2) + ' a year.'
+    });
+  }
+
+  out.push({
+    sev: 3, ico: '⌗', tone: '--s1',
+    nm: p.model === 'block'
+      ? 'You are resampling history in ' + p.block + '-year blocks'
+      : 'Independent yearly draws understate sequence risk',
+    nt: p.model === 'block'
+      ? 'Blocks keep crashes and their recoveries attached to each other, which is the whole reason sequence risk exists. The ' +
+        'price is that you only ever see arrangements of ' + P.SERIES.length + ' years that happened once, in one country, ' +
+        'starting in ' + P.SERIES_FROM + '. Try the distribution model too and take the worse of the two.'
+      : 'Drawing each year independently means a crash is never followed by another one, and a bad decade cannot happen. Real ' +
+        'markets are not that considerate. Switch to resampling history in blocks and compare — if the success probability ' +
+        'moves a lot, that movement is the part of the risk the independent model was hiding.',
+    amt: p.model === 'block' && p.recentre
+      ? 'The series is shifted to your ' + pct(p.mean, 1) + ' average, so the level is yours and only the shape is history\'s.'
+      : ''
+  });
+
+  out.push({
+    sev: 4, ico: '⚄', tone: '--ink-3',
+    nm: 'Seed ' + p.seed + ', ' + Kit.inr.format(p.paths) + ' paths',
+    nt: 'The randomness comes from the seed, not the clock, so this page gives the same answer tomorrow. Change the seed and ' +
+        'the numbers should barely move — if they do move, you are reading noise. That is the honest test of whether ' +
+        Kit.inr.format(p.paths) + ' paths is enough.',
+    amt: 'The run took ' + Math.round(LAST.ms) + ' ms.'
+  });
+
+  out.push({
+    sev: 5, ico: '◇', tone: '--ink-3',
+    nm: 'What this model cannot price',
+    nt: 'Tax on withdrawals, fund costs, a job you take again at 62, an inheritance, a health event, the year you cut spending ' +
+        'because the news was frightening. Real retirees are not annuities — the flexibility to spend less for two bad years ' +
+        'is worth more than a percentage point of return, and no version of this chart shows it.',
+    amt: ''
+  });
+
+  out.sort(function (a, b) { return a.sev - b.sev; });
+  var sev = ['Headline', 'The crux', 'Worth knowing', 'Worth knowing', 'Housekeeping', 'Beyond the maths'];
+  $('#actList').innerHTML = out.map(function (a) {
+    return '<div class="act">' +
+      '<span class="badge" style="background:var(' + a.tone + ');color:#fff">' + a.ico + '</span>' +
+      '<div class="bd"><div class="nm">' + a.nm +
+      '<span class="prio" style="background:var(' + a.tone + ')">' + (sev[a.sev] || '') + '</span></div>' +
+      '<div class="nt">' + a.nt + '</div>' +
+      (a.amt ? '<div class="amt">' + a.amt + '</div>' : '') + '</div></div>';
+  }).join('');
+
+  $('#readIntro').innerHTML = 'One projection, run ' + Kit.inr.format(p.paths) + ' times with a different draw of returns each ' +
+    'time. A success probability is a property of the model, not of your life — read the spread and the failure timing, ' +
+    'and treat the headline number as a way of comparing two plans rather than as odds. Every rupee figure on this page is ' +
+    'in today\'s money.';
+  $('#backNote').textContent = p.withdraw
+    ? 'FIRE Lab draws the median-ish line. This page draws the ' + Kit.inr.format(res.failures) + ' that did not work.'
+    : 'FIRE Lab draws the one path. This page draws the rest of them.';
+}
+
+/* ---------------- the run, in chunks ------------------------------------
+   A few thousand paths, a 37-point rate sweep and a bisection is more work
+   than a keystroke should block on. It is done a slice at a time inside a
+   time budget, with the token cancelling anything still in flight when the
+   inputs change — so holding a key down never queues up runs.
+------------------------------------------------------------------------- */
+var token = 0, timer = null, raf = null;
+var SWEEP_CAP = 1200;               /* the sweep and solve run on at most this many paths */
+var BUDGET = 10;                    /* ms of work per frame */
+
+function setProgress(v) {
+  var bar = $('#runbar');
+  if (v == null) { bar.hidden = true; return; }
+  bar.hidden = false;
+  bar.firstElementChild.style.width = Math.round(v * 100) + '%';
+}
+
+function recompute() {
+  clearTimeout(timer);
+  timer = setTimeout(start, 140);
+}
+
+function start() {
+  token++;
+  var mine = token;
+  if (raf) { cancelAnimationFrame(raf); raf = null; }
+
+  var s = readUI();
+  applyConditionals(s);
+  var p = toParams(s);
+  hints(s, p);
+  save();
+
+  var run = P.createRun(p);
+  var t0 = performance.now();
+  var phase = 'paths', res = null, sw = null, swr = null, ro = null, swIdx = 0, rates = [];
+  for (var r = 0.01; r <= 0.1001; r += 0.0025) rates.push(r);
+
+  function tick() {
+    if (mine !== token) return;              /* the inputs moved on; drop this run */
+    var t = performance.now(), done = 0;
+    while (performance.now() - t < BUDGET) {
+      if (phase === 'paths') {
+        if (P.advance(run, 120)) phase = 'summary';
+        done = 0.75 * run.i / run.n;
+      } else if (phase === 'summary') {
+        res = P.summarise(run);
+        ro = P.reorder(p);
+        phase = p.withdraw ? 'sweep' : 'done';
+        done = 0.8;
+      } else if (phase === 'sweep') {
+        if (sw === null) sw = [];
+        var end = Math.min(rates.length, swIdx + 4);
+        for (; swIdx < end; swIdx++) sw.push({ rate: rates[swIdx], prob: P.successAt(run, rates[swIdx], SWEEP_CAP) });
+        done = 0.8 + 0.15 * swIdx / rates.length;
+        if (swIdx >= rates.length) phase = 'solve';
+      } else if (phase === 'solve') {
+        swr = P.solveSWR(run, p.target, SWEEP_CAP);
+        done = 0.99;
+        phase = 'done';
+      } else break;
+    }
+    if (phase !== 'done') { setProgress(done); raf = requestAnimationFrame(tick); return; }
+
+    setProgress(null);
+    LAST = { s: s, p: p, run: run, res: res, sw: sw || [], swr: swr || { rate: null, prob: 1, note: 'nowithdraw' }, ro: ro, ms: performance.now() - t0 };
+    hints(s, p);                             /* again, now that there is a timing to report */
+    if ($('#pg-outcomes').classList.contains('on')) renderOutcomes(s, p, LAST.res, LAST.swr, LAST.sw, ro);
+    renderReading(s, p, LAST.res, LAST.swr, ro);
+    publish(p, LAST.res, LAST.swr);
+  }
+  tick();
+}
+
+function redraw() {
+  if (LAST && $('#pg-outcomes').classList.contains('on')) {
+    renderOutcomes(LAST.s, LAST.p, LAST.res, LAST.swr, LAST.sw, LAST.ro);
+  }
+}
+
+/* ---------------- wiring ---------------- */
+Kit.initShell({
+  tool: 'paths',
+  resetKey: KEY,
+  onChange: function () { recompute(); },
+  onTheme: function () { redraw(); },
+  onTab: function (t) { if (t === 'outcomes') redraw(); }
+});
+
+document.addEventListener('input', function (e) { if (e.target.classList.contains('inp') && e.target.id && e.target.type !== 'text') recompute(); });
+$$('.sw input[type=checkbox]').forEach(function (c) { c.addEventListener('change', recompute); });
+$('#pullFire').addEventListener('click', function () { pullFromFire(false); recompute(); });
+$('#newSeed').addEventListener('click', function () {
+  $('#pSeed').value = Math.floor(Date.now() % 900000) + 1000;
+  toast('New seed — same distribution, different draw');
+  recompute();
+});
+function setReal(v) {
+  view.real = v;
+  $('#fNominal').setAttribute('aria-pressed', !v);
+  $('#fReal').setAttribute('aria-pressed', v);
+  redraw(); save();
+}
+$('#fNominal').addEventListener('click', function () { setReal(false); });
+$('#fReal').addEventListener('click', function () { setReal(true); });
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-tbl]'); if (!b) return;
+  var t = $('#' + b.dataset.tbl); t.classList.toggle('on');
+  b.textContent = t.classList.contains('on') ? 'Hide numbers' : 'Show numbers';
+});
+var rt = null;
+window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(redraw, 180); });
+
+/* ---------------- boot ---------------- */
+var had = load();
+renderFromFire();
+if (!had) pullFromFire(true);      /* first visit: start from the plan, not from nothing */
+setReal(view.real);
+start();
+})();
+</script>
+</body>
+</html>
