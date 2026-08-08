@@ -4,6 +4,7 @@
    Everything else: stale-while-revalidate — instant, self-healing, no manual bumps. */
 const CACHE = 'firelab-v4';
 const SHELL = [
+  './', './index.html', './shield.html', './roof.html', './goals.html', './manifest.json',
   './', './index.html', './shield.html', './roof.html', './emi.html', './manifest.json',
   './', './index.html', './shield.html', './roof.html', './harvest.html', './manifest.json',
   './lib/kit.css', './lib/kit.js', './lib/chart.js',

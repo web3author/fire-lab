@@ -1,0 +1,1193 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=5">
+<title>Goals — Multi-Goal Planner</title>
+<meta name="description" content="Client-side multi-goal planner: every goal inflated at its own rate, priced by its own horizon, and set against the one monthly saving you actually have.">
+<meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Goals">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231baf7a'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23fff' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="lib/kit.css">
+<script src="lib/kit.js"></script>
+<script src="lib/chart.js"></script>
+<style>
+/* ============ Goals only ============
+   Shared tokens and components live in lib/kit.css. */
+
+/* one editable goal */
+.gcard{background:var(--surface-2);border:1px solid var(--hair);border-radius:14px;padding:11px 12px 12px;margin-bottom:9px}
+.ghead{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.ghead .nmin{
+  flex:1;min-width:0;height:40px;border-radius:10px;border:1px solid var(--hair);background:var(--surface-1);
+  color:var(--ink-1);font:inherit;font-size:14.5px;font-weight:620;letter-spacing:-.01em;padding:0 11px;
+}
+.ghead .nmin:focus{outline:2px solid var(--s1);outline-offset:-1px;border-color:transparent}
+.ghead .del{
+  width:40px;height:40px;border-radius:10px;border:1px solid var(--hair);background:var(--surface-1);
+  color:var(--crit);cursor:pointer;font-size:16px;line-height:1;flex:none;
+}
+.ggrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(min-width:620px){.ggrid{grid-template-columns:repeat(3,1fr)}}
+.ggrid .inp{height:42px;font-size:14.5px}
+.ggrid .gl2{display:block;font-size:11.5px;color:var(--ink-3);font-weight:560;margin-bottom:4px}
+.gfoot{font-size:11.5px;color:var(--ink-3);margin-top:9px;line-height:1.45}
+.gfoot b{color:var(--ink-2);font-weight:620}
+.pillrow{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+.pillrow::-webkit-scrollbar{display:none}
+
+/* one goal on the plan page: how much of it is paid for */
+.grow{padding:12px 0;border-bottom:1px solid var(--hair)}
+.grow:first-child{padding-top:2px}
+.grow:last-child{border-bottom:0;padding-bottom:2px}
+.grow .gl{display:flex;align-items:baseline;gap:7px;font-size:13.5px;margin-bottom:7px}
+.grow .gl .n{font-weight:640;letter-spacing:-.01em}
+.grow .gl .w{color:var(--ink-3);font-size:11px}
+.grow .gl .p{margin-left:auto;font-weight:690;font-variant-numeric:tabular-nums;flex:none}
+.gtk{height:9px;border-radius:99px;background:var(--hair);overflow:hidden;display:flex}
+.gtk i{display:block;height:100%}
+.grow .gm{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px;color:var(--ink-3);margin-top:7px;font-variant-numeric:tabular-nums}
+.grow .gm b{color:var(--ink-2);font-weight:620}
+
+/* the three levers under a goal that is short */
+.lev{display:grid;grid-template-columns:1fr;gap:7px;margin-top:9px}
+@media(min-width:560px){.lev{grid-template-columns:repeat(3,1fr)}}
+.levit{background:var(--surface-2);border:1px solid var(--hair);border-radius:11px;padding:9px 10px}
+.levit .k{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3)}
+.levit .v{font-size:15px;font-weight:670;letter-spacing:-.02em;margin-top:3px;font-variant-numeric:tabular-nums}
+.levit .s{font-size:11px;color:var(--ink-3);margin-top:2px;line-height:1.35}
+
+/* the glide ladder, drawn as three rungs */
+.rung{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:11px;background:var(--surface-2);border:1px solid var(--hair);font-size:12.5px;margin-bottom:7px}
+.rung:last-child{margin-bottom:0}
+.rung .sw3{width:10px;height:10px;border-radius:3px;flex:none}
+.rung .w{color:var(--ink-3);font-size:11.5px}
+.rung .v{margin-left:auto;font-weight:650;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+
+<div class="appbar">
+  <div id="toolSwitch"></div>
+  <div class="spacer"></div>
+  <button class="ghostbtn" id="installBtn" hidden>Install</button>
+  <button class="iconbtn" id="themeBtn" title="Theme" aria-label="Toggle theme">◐</button>
+  <button class="iconbtn" id="resetBtn" title="Reset to defaults" aria-label="Reset">↺</button>
+</div>
+
+<main>
+<!-- ============================ GOALS ============================ -->
+<section class="tabpage on" id="pg-goals">
+
+  <div class="linkcard" id="fromSuite" hidden>
+    <div class="lh"><span class="tag">Your plan</span> <span>Read from the other tools</span></div>
+    <div class="chips" id="fromSuiteChips"></div>
+    <button class="addbtn" type="button" id="pullSuite" style="margin-top:10px">Pull these into the fields below</button>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s1-soft);color:var(--s1)">☰</span><h2>What you have to spread<span class="sub"> · one pool, several claims</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row">
+        <label class="f"><span class="lb">Monthly savings available for goals</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="gPool" value="55000" min="0" step="1000"></span>
+          <span class="hint" id="poolWords"></span>
+        </label>
+      </div>
+      <div class="row">
+        <label class="f"><span class="lb">General inflation</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="gInflation" value="6" min="0" max="20" step="0.25"><span class="unit r">%</span></span>
+          <span class="hint">Only a reference point here. Each goal below carries its own rate, which is the part that matters.</span>
+        </label>
+      </div>
+      <div class="divider"></div>
+      <div class="row"><span class="lb" style="display:block;font-size:12.5px;color:var(--ink-2);font-weight:560;margin-bottom:5px">When a goal completes, its SIP</span>
+        <div class="seg" id="gMode" data-seg>
+          <button type="button" data-v="cascade" aria-pressed="true">Moves to the others</button>
+          <button type="button" data-v="static" aria-pressed="false">Gets spent</button>
+        </div>
+        <p class="hint">The car is paid for in year four. That instalment does not disappear — unless you let it.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s3-soft);color:var(--s3)">◎</span><h2>Your goals<span class="sub"> · each with its own clock and its own inflation</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div id="goalList"></div>
+      <p class="grp-t" style="margin-top:13px">Add one</p>
+      <div class="pillrow" id="presets"></div>
+      <button class="addbtn" type="button" id="addGoal" style="margin-top:9px">+ Add a blank goal</button>
+    </div>
+  </div>
+
+  <div class="card" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s2-soft);color:var(--s2)">↗</span><h2>What the money earns<span class="sub"> · by how far away it is</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <p class="hint" style="margin:0 0 11px">A goal three years out cannot sit in equity — not because equity is bad, but because you have no time to recover from a bad year in it. So each goal earns a return set by its own horizon, and that return steps down as the date comes closer.</p>
+      <div class="row two">
+        <label class="f"><span class="lb">Debt for the final</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="gShortYears" value="3" min="0" max="15" step="1"><span class="unit r">yr</span></span>
+          <span class="hint">Inside this window you are about to spend the money.</span>
+        </label>
+        <label class="f"><span class="lb">What it earns there</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="gShortReturn" value="6.5" min="0" max="20" step="0.25"><span class="unit r">%</span></span>
+        </label>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb">Equity beyond</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="gLongYears" value="7" min="1" max="30" step="1"><span class="unit r">yr</span></span>
+          <span class="hint">Far enough out to sit through a bad year.</span>
+        </label>
+        <label class="f"><span class="lb">What it earns there</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="gLongReturn" value="12" min="0" max="30" step="0.25"><span class="unit r">%</span></span>
+        </label>
+      </div>
+      <div class="row">
+        <label class="f"><span class="lb">And in between</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="gMidReturn" value="9" min="0" max="25" step="0.25"><span class="unit r">%</span></span>
+          <span class="hint">Hybrid — some equity, mostly not.</span>
+        </label>
+      </div>
+      <div class="divider"></div>
+      <div id="ladder"></div>
+      <p class="hint" id="glideWords"></p>
+    </div>
+  </div>
+
+  <div class="note">
+    FIRE Lab plans one goal. This plans the others, and they all draw on the same
+    monthly saving. Each goal is inflated at its own rate — school fees and a car do
+    not rise at the same speed — and priced by how far away it is. Everything runs in
+    your browser; nothing is sent anywhere.
+  </div>
+</section>
+
+<!-- ============================ PLAN ============================ -->
+<section class="tabpage" id="pg-plan">
+  <div class="hero" id="hero"></div>
+  <div class="tiles" id="tiles"></div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s3-soft);color:var(--s3)">◎</span><h2>Every goal, paid for or not<span class="sub"> · in the order they arrive</span></h2><span class="chev">›</span></div>
+    <div class="card-b"><div id="goalRows"></div></div>
+  </div>
+
+  <div class="chartcard">
+    <h3>What falls due, and what you will have for it</h3>
+    <p class="why">Each step up is a goal arriving. The gap between the two lines is money you will not have on the day you need it — and it is easier to see here than in any single goal.</p>
+    <div class="legend" id="lg-due"></div>
+    <div class="chartwrap"><svg class="plot" id="c-due"></svg><div class="tip" id="t-due"></div></div>
+    <button class="tblbtn" data-tbl="tb-due" type="button">Show numbers</button>
+    <div class="minitbl" id="tb-due"></div>
+  </div>
+
+  <div class="chartcard">
+    <h3>What the goals ask for each month, against what you have</h3>
+    <p class="why">The requirement falls in steps as goals complete and stop asking. Where the requirement sits above your pool, something is not being funded — and that is exactly where the shortfalls come from.</p>
+    <div class="legend" id="lg-pool"></div>
+    <div class="chartwrap"><svg class="plot" id="c-pool"></svg><div class="tip" id="t-pool"></div></div>
+  </div>
+
+  <div class="chartcard">
+    <h3>One goal against its own moving target</h3>
+    <p class="why">The target is not a fixed number — it inflates at this goal's own rate while you save for it. The corpus has to outrun it.</p>
+    <div class="pillrow" id="goalPills" style="margin:0 11px 10px"></div>
+    <div class="legend" id="lg-one"></div>
+    <div class="chartwrap"><svg class="plot" id="c-one"></svg><div class="tip" id="t-one"></div></div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s1-soft);color:var(--s1)">⇄</span><h2>Who gets the money when<span class="sub"> · and who has to wait</span></h2><span class="chev">›</span></div>
+    <div class="card-b"><div id="handoffs"></div></div>
+  </div>
+</section>
+
+<!-- ============================ ACTIONS ============================ -->
+<section class="tabpage" id="pg-actions">
+  <div class="note" id="actIntro"></div>
+  <div id="actList"></div>
+  <a class="xlink" href="./index.html" style="margin-bottom:12px">
+    <span class="ic" style="background:var(--s1)"><svg viewBox="0 0 64 64"><path d="M12 48 L26 30 L38 38 L52 14" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <span class="tx"><span class="a">Back to the projection</span><span class="b" id="fireNote">Goals and financial independence draw on the same monthly saving.</span></span>
+    <span class="go">›</span>
+  </a>
+</section>
+</main>
+
+<nav class="tabbar" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="goals"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Goals</button>
+  <button role="tab" aria-selected="false" data-tab="plan"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-5 3 3 5-7"/></svg>Plan</button>
+  <button role="tab" aria-selected="false" data-tab="actions"><svg viewBox="0 0 24 24"><path d="M4 7h10M4 12h16M4 17h7"/><path d="M17 6l2 2 3-3.5"/></svg>Actions</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<!-- ==========================================================================
+     Goals — client-side multi-goal planner. No network. No dependencies.
+     Shared kit: lib/kit.css, lib/kit.js, lib/chart.js
+     ========================================================================== -->
+<script>
+/* ============================================================
+   Goals — multi-goal engine (pure, no DOM)
+
+   Three things make this different from running a SIP calculator per goal:
+
+     1. Every goal inflates at its own rate. Education runs near 10% and a car
+        near 5%; one national inflation number is wrong for both.
+     2. Every goal earns a return set by its own horizon, and that return steps
+        down as the date approaches. Money you need in two years cannot sit in
+        equity, so it should not be planned at an equity return either.
+     3. The goals share one pool. If they ask for more than the pool holds, the
+        allocator has to decide who goes short — and say so.
+
+   All compounding is monthly with the contribution at month end, so a constant
+   return collapses exactly to FV = P·[((1+r)^n − 1)/r].
+   ============================================================ */
+(function (root) {
+  'use strict';
+
+  var M = 12;
+  var TIERS = ['essential', 'important', 'optional'];
+
+  /* The glide ladder. `rem` is years still to run on the goal, so the same goal
+     walks down the ladder as its date approaches. */
+  function returnAt(rem, g) {
+    if (rem > g.longYears) return g.longReturn;
+    if (rem > g.shortYears) return g.midReturn;
+    return g.shortReturn;
+  }
+
+  /* Growth of ₹1 already invested, and the future value of ₹1 a month, over a
+     horizon whose return steps down on the way. Walking it month by month means
+     the zero-return case needs no special handling: with r = 0 the annuity
+     factor is simply the number of months, no division by r anywhere. */
+  function factors(years, g) {
+    var n = Math.max(1, Math.round(years * M)), lump = 1, af = 0, i, rm;
+    for (i = 0; i < n; i++) {
+      rm = Math.pow(1 + returnAt((n - i) / M, g), 1 / M) - 1;
+      af = af * (1 + rm) + 1;
+      lump *= (1 + rm);
+    }
+    return { months: n, lump: lump, af: af, eff: Math.pow(lump, M / n) - 1 };
+  }
+
+  /* ---- one goal on its own ----------------------------------------------
+     What it will cost on the day, what today's money and today's SIP get you
+     to, and the three levers that close whatever is left.
+  ------------------------------------------------------------------------- */
+  function goal(gl, cfg) {
+    var years = Math.max(0, gl.years);
+    var f = factors(years, cfg);
+    var futureCost = gl.target * Math.pow(1 + gl.inflation, years);
+    var haveFV = gl.have * f.lump;
+    var projected = haveFV + gl.sip * f.af;
+    var required = Math.max(0, (futureCost - haveFV) / f.af);
+    var shortfall = Math.max(0, futureCost - projected);
+    var funded = futureCost > 0 ? projected / futureCost : 1;
+
+    /* Delaying inflates the target too, so this is not always winnable — if the
+       goal inflates faster than the money grows, waiting never catches up. */
+    var delayYears = null;
+    if (shortfall > 0.5) {
+      for (var d = 0.5; d <= 25.001; d += 0.5) {
+        var y2 = years + d, f2 = factors(y2, cfg);
+        if (gl.have * f2.lump + gl.sip * f2.af >= gl.target * Math.pow(1 + gl.inflation, y2)) { delayYears = d; break; }
+      }
+    }
+
+    return {
+      name: gl.name, priority: gl.priority, years: years, inflation: gl.inflation,
+      target: gl.target, have: gl.have, sip: gl.sip,
+      months: f.months, futureCost: futureCost, haveFV: haveFV, projected: projected,
+      required: required, shortfall: shortfall, funded: funded,
+      effReturn: f.eff, annuityFactor: f.af, lumpFactor: f.lump,
+      status: funded >= 1.05 ? 'ahead' : funded >= 0.995 ? 'on track' : 'behind',
+      levers: {
+        addMonthly: Math.max(0, required - gl.sip),
+        cutPct: futureCost > 0 ? Math.min(1, shortfall / futureCost) : 0,
+        cutTo: gl.target * (1 - (futureCost > 0 ? Math.min(1, shortfall / futureCost) : 0)),
+        delayYears: delayYears
+      }
+    };
+  }
+
+  /* ---- the competition ---------------------------------------------------
+     Essentials are filled first, then the important, then the optional. Inside
+     a tier that cannot be filled, what is left is split in proportion to what
+     each goal asked for — nobody in the tier gets everything while a sibling
+     gets nothing. The residue goes to the last goal so the allocation adds up
+     to the pool exactly rather than to the pool minus a rounding error.
+  ------------------------------------------------------------------------- */
+  function allocate(items, pool) {
+    var left = Math.max(0, pool), by = {};
+    TIERS.forEach(function (tier) {
+      var tin = items.filter(function (it) { return it.priority === tier; });
+      if (!tin.length) return;
+      var want = 0;
+      tin.forEach(function (it) { want += Math.max(0, it.need); });
+      if (want <= 0) { tin.forEach(function (it) { by[it.key] = 0; }); return; }
+      if (want <= left) {
+        tin.forEach(function (it) { by[it.key] = Math.max(0, it.need); });
+        left = left - want;
+        return;
+      }
+      var share = left, given = 0;
+      tin.forEach(function (it, i) {
+        var got = i === tin.length - 1 ? share - given : share * Math.max(0, it.need) / want;
+        given += got; by[it.key] = got;
+      });
+      left = 0;
+    });
+    items.forEach(function (it) { if (by[it.key] == null) by[it.key] = 0; });
+    return { by: by, spare: left };
+  }
+
+  /* ---- run the pool forward ----------------------------------------------
+     mode 'static'  — the split decided today never changes. When a goal
+                      completes its instalment simply stops being saved.
+     mode 'cascade' — the split is decided again the day a goal completes, so
+                      the money it was absorbing moves to whoever still needs it.
+     The difference between the two is the freed-up SIP, in rupees.
+  ------------------------------------------------------------------------- */
+  function run(p, mode) {
+    var glide = p.glide, pool = Math.max(0, p.pool);
+    var gs = p.goals.map(function (gl, i) {
+      var years = Math.max(0, gl.years);
+      return {
+        i: i, name: gl.name, priority: gl.priority,
+        end: Math.max(1, Math.round(years * M)),
+        futureCost: gl.target * Math.pow(1 + gl.inflation, years),
+        bal: gl.have, alloc: 0, need: 0, need0: 0, done: false,
+        endMonth: 0, endBal: 0, funded: 0, shortfall: 0, freed: 0
+      };
+    });
+
+    function decide(at) {
+      var items = [];
+      gs.forEach(function (g) {
+        if (g.done) return;
+        var f = factors((g.end - at) / M, glide);
+        g.need = Math.max(0, (g.futureCost - g.bal * f.lump) / f.af);
+        items.push({ key: g.i, priority: g.priority, need: g.need });
+      });
+      var a = allocate(items, pool);
+      gs.forEach(function (g) { if (!g.done) g.alloc = a.by[g.i] || 0; });
+      return a;
+    }
+
+    decide(0);
+    gs.forEach(function (g) { g.need0 = g.need; });
+
+    var horizon = 0;
+    gs.forEach(function (g) { if (g.end > horizon) horizon = g.end; });
+
+    var timeline = [], handoffs = [], m, need, got, live;
+    for (m = 0; m < horizon; m++) {
+      need = 0; got = 0; live = 0;
+      gs.forEach(function (g) {
+        if (g.done) return;
+        need += g.need0; got += g.alloc; live++;
+        var rm = Math.pow(1 + returnAt((g.end - m) / M, glide), 1 / M) - 1;
+        g.bal = g.bal * (1 + rm) + g.alloc;
+      });
+      timeline.push({ m: m + 1, need: need, got: got, pool: pool, live: live });
+
+      var closed = null, freedNow = 0;
+      gs.forEach(function (g) {
+        if (g.done || g.end !== m + 1) return;
+        g.done = true; g.endMonth = m + 1; g.endBal = g.bal; g.freed = g.alloc;
+        g.funded = g.futureCost > 0 ? g.bal / g.futureCost : 1;
+        g.shortfall = Math.max(0, g.futureCost - g.bal);
+        freedNow += g.alloc; g.alloc = 0;
+        closed = closed ? closed + ' and ' + g.name : g.name;
+      });
+      if (closed && m + 1 < horizon && freedNow > 0.5) {
+        var before = gs.map(function (g) { return g.alloc; });
+        if (mode === 'cascade') decide(m + 1);
+        var best = null;
+        gs.forEach(function (g, i) {
+          var d = g.alloc - before[i];
+          if (!g.done && d > 0.5 && (!best || d > best.amount)) best = { name: g.name, amount: d };
+        });
+        handoffs.push({ from: closed, month: m + 1, freed: freedNow, to: best });
+      }
+    }
+    return { goals: gs, timeline: timeline, handoffs: handoffs };
+  }
+
+  /* Balance and target, year by year, for one goal at a given monthly saving.
+     Used to draw a single goal against the target that keeps moving away. */
+  function path(gl, cfg, sip, years) {
+    var n = Math.max(1, Math.round(Math.max(0, years) * M)), bal = gl.have;
+    var out = [{ t: 0, bal: gl.have, target: gl.target }];
+    for (var i = 0; i < n; i++) {
+      var rm = Math.pow(1 + returnAt((n - i) / M, cfg), 1 / M) - 1;
+      bal = bal * (1 + rm) + sip;
+      if ((i + 1) % M === 0 || i === n - 1) {
+        var t = (i + 1) / M;
+        out.push({ t: t, bal: bal, target: gl.target * Math.pow(1 + gl.inflation, t) });
+      }
+    }
+    return out;
+  }
+
+  /* ---- the whole picture ------------------------------------------------ */
+  function plan(p) {
+    var flat = { shortYears: -1, longYears: -1, shortReturn: p.glide.longReturn, midReturn: p.glide.longReturn, longReturn: p.glide.longReturn };
+    var per = p.goals.map(function (gl) { return goal(gl, p.glide); });
+
+    var totalRequired = 0, totalCommitted = 0, i;
+    per.forEach(function (r) { totalRequired += r.required; totalCommitted += r.sip; });
+
+    var a = allocate(per.map(function (r, k) { return { key: k, priority: r.priority, need: r.required }; }), Math.max(0, p.pool));
+    var casc = run(p, 'cascade'), stat = run(p, 'static');
+    var live = p.mode === 'static' ? stat : casc;
+
+    var allocated = 0, worst = null, staticShort = 0, cascadeShort = 0, horizonYears = 0;
+    per.forEach(function (r, k) {
+      r.alloc = a.by[k] || 0;
+      r.allocShort = Math.max(0, r.required - r.alloc);
+      r.planCorpus = live.goals[k].endBal;
+      r.planFunded = live.goals[k].funded;
+      r.planShortfall = live.goals[k].shortfall;
+      r.freed = live.goals[k].freed;
+      r.endMonth = live.goals[k].endMonth;
+      r.cascadeShortfall = casc.goals[k].shortfall;
+      r.staticShortfall = stat.goals[k].shortfall;
+      /* What planning this goal at one flat equity return would have said. */
+      r.requiredFlat = goal(p.goals[k], flat).required;
+      /* What the goal's own inflation adds over the general number. */
+      r.futureCostGeneral = r.target * Math.pow(1 + p.generalInflation, r.years);
+      allocated += r.alloc;
+      staticShort += stat.goals[k].shortfall;
+      cascadeShort += casc.goals[k].shortfall;
+      if (r.planShortfall > 0.5 && (!worst || r.planShortfall > worst.planShortfall)) worst = r;
+      if (r.years > horizonYears) horizonYears = r.years;
+    });
+
+    var first = null;
+    casc.goals.forEach(function (g) { if (!first || g.endMonth < first.endMonth) first = g; });
+
+    return {
+      goals: per, pool: Math.max(0, p.pool),
+      totalRequired: totalRequired, totalCommitted: totalCommitted,
+      allocated: allocated, spare: a.spare,
+      gap: Math.max(0, totalRequired - Math.max(0, p.pool)),
+      over: totalRequired > Math.max(0, p.pool) + 0.5,
+      worst: worst, first: first,
+      timeline: live.timeline, handoffs: casc.handoffs,
+      resplitGain: Math.max(0, staticShort - cascadeShort),
+      horizonYears: horizonYears
+    };
+  }
+
+  root.GOALS = {
+    returnAt: returnAt, factors: factors, goal: goal, allocate: allocate,
+    run: run, path: path, plan: plan, TIERS: TIERS
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script>
+(function () {
+'use strict';
+var Kit = window.Kit, Viz = window.Viz, G = window.GOALS;
+var Store = Kit.Store, KEY = 'firelab.goals.v1';
+var drawChart = Viz.drawChart, legend = Viz.legend;
+var fmtShort = Kit.fmtShort, fmtFull = Kit.fmtFull, pct = Kit.pct, words = Kit.words, css = Kit.css, toast = Kit.toast;
+var $ = Kit.$, $$ = Kit.$$;
+
+var YEAR0 = new Date().getFullYear();
+var PRIOS = [
+  { v: 'essential', l: 'Essential', tone: '--crit' },
+  { v: 'important', l: 'Important', tone: '--s2' },
+  { v: 'optional', l: 'Optional', tone: '--ink-3' }
+];
+
+/* Inflation is per goal because it genuinely differs. These are the starting
+   points, not claims — every one of them is editable. */
+var PRESETS = [
+  { name: "Child's college", target: 2500000, years: 12, infl: 10, have: 0, sip: 0, prio: 'essential' },
+  { name: 'Home down payment', target: 3000000, years: 7, infl: 7, have: 0, sip: 0, prio: 'important' },
+  { name: 'Replace the car', target: 1200000, years: 4, infl: 5, have: 0, sip: 0, prio: 'optional' },
+  { name: 'Family wedding', target: 1500000, years: 9, infl: 8, have: 0, sip: 0, prio: 'important' },
+  { name: "Parents' care", target: 1000000, years: 6, infl: 10, have: 0, sip: 0, prio: 'essential' },
+  { name: 'A long trip', target: 600000, years: 3, infl: 6, have: 0, sip: 0, prio: 'optional' }
+];
+
+var DEFAULTS = {
+  goals: [
+    { name: "Child's college", target: 2500000, years: 14, infl: 10, have: 400000, sip: 10000, prio: 'essential' },
+    { name: 'Home down payment', target: 2000000, years: 7, infl: 7, have: 500000, sip: 12000, prio: 'important' },
+    { name: 'Replace the car', target: 900000, years: 4, infl: 5, have: 150000, sip: 6000, prio: 'important' },
+    { name: 'A long trip', target: 500000, years: 3, infl: 6, have: 0, sip: 0, prio: 'optional' }
+  ]
+};
+
+var state = { goals: [], sel: 0 };
+var LAST = null;
+
+/* ---------------- the dynamic goal list ----------------
+   Same shape as Shield's, with room for the five numbers that make a goal a
+   goal rather than a lump sum. */
+function buildGoals() {
+  var host = $('#goalList'), arr = state.goals;
+  host.innerHTML = '';
+  arr.forEach(function (item, idx) {
+    var d = document.createElement('div');
+    d.className = 'gcard';
+    d.innerHTML =
+      '<div class="ghead">' +
+        '<input class="nmin" type="text" data-k="name" placeholder="What is it for">' +
+        '<button class="del" type="button" title="Remove">×</button>' +
+      '</div>' +
+      '<div class="ggrid">' +
+        '<label><span class="gl2">Costs today</span><span class="wrap"><span class="unit">₹</span>' +
+          '<input class="inp pfx" type="number" inputmode="decimal" data-k="target" min="0" step="50000"></span></label>' +
+        '<label><span class="gl2">Years away</span><span class="wrap">' +
+          '<input class="inp sfx" type="number" inputmode="decimal" data-k="years" min="0" max="40" step="1"><span class="unit r">yr</span></span></label>' +
+        '<label><span class="gl2">Its own inflation</span><span class="wrap">' +
+          '<input class="inp sfx" type="number" inputmode="decimal" data-k="infl" min="0" max="25" step="0.5"><span class="unit r">%</span></span></label>' +
+        '<label><span class="gl2">Set aside for it</span><span class="wrap"><span class="unit">₹</span>' +
+          '<input class="inp pfx" type="number" inputmode="decimal" data-k="have" min="0" step="25000"></span></label>' +
+        '<label><span class="gl2">Going in monthly</span><span class="wrap"><span class="unit">₹</span>' +
+          '<input class="inp pfx" type="number" inputmode="decimal" data-k="sip" min="0" step="1000"></span></label>' +
+        '<label><span class="gl2">Priority</span><select class="inp" data-k="prio">' +
+          PRIOS.map(function (p) { return '<option value="' + p.v + '">' + p.l + '</option>'; }).join('') +
+        '</select></label>' +
+      '</div>' +
+      '<p class="gfoot" data-role="foot"></p>';
+
+    $$('[data-k]', d).forEach(function (inp) {
+      var k = inp.dataset.k;
+      inp.value = item[k];
+      inp.addEventListener(inp.tagName === 'SELECT' ? 'change' : 'input', function () {
+        item[k] = (k === 'name' || k === 'prio') ? inp.value : (+inp.value || 0);
+        recompute();
+      });
+    });
+    d.querySelector('.del').addEventListener('click', function () {
+      arr.splice(idx, 1);
+      if (state.sel >= arr.length) state.sel = Math.max(0, arr.length - 1);
+      buildGoals(); recompute();
+    });
+    host.appendChild(d);
+  });
+  if (!arr.length) host.innerHTML = '<p class="hint" style="margin:0">No goals yet. Add one below — the tool is only interesting once two of them want the same money.</p>';
+}
+
+function buildPresets() {
+  $('#presets').innerHTML = PRESETS.map(function (p, i) {
+    return '<button class="pill" type="button" data-preset="' + i + '">+ ' + p.name + '</button>';
+  }).join('');
+}
+
+/* ---------------- read UI ---------------- */
+function readUI() {
+  var s = { seg: {}, chk: {} };
+  $$('.inp[id]').forEach(function (e) { s[e.id] = +e.value || 0; });
+  $$('[data-seg]').forEach(function (g) {
+    var on = $('[aria-pressed="true"]', g);
+    s.seg[g.id] = on ? on.dataset.v : g.querySelector('button').dataset.v;
+  });
+  s.goals = state.goals;
+  return s;
+}
+
+function toParams(s) {
+  return {
+    pool: s.gPool,
+    generalInflation: s.gInflation / 100,
+    mode: s.seg.gMode,
+    glide: {
+      shortYears: s.gShortYears,
+      longYears: Math.max(s.gShortYears, s.gLongYears),
+      shortReturn: s.gShortReturn / 100,
+      midReturn: s.gMidReturn / 100,
+      longReturn: s.gLongReturn / 100
+    },
+    goals: s.goals.map(function (g) {
+      return {
+        name: (g.name || 'Unnamed goal'), target: g.target, years: g.years,
+        inflation: g.infl / 100, have: g.have, sip: g.sip,
+        priority: g.prio || 'important'
+      };
+    })
+  };
+}
+
+/* ---------------- persistence ---------------- */
+function save() {
+  var d = { v: 1, fields: {}, seg: {}, goals: state.goals, sel: state.sel };
+  $$('.inp[id]').forEach(function (e) { d.fields[e.id] = e.value; });
+  $$('[data-seg]').forEach(function (g) { var on = $('[aria-pressed="true"]', g); d.seg[g.id] = on ? on.dataset.v : null; });
+  Store.set(KEY, JSON.stringify(d));
+}
+function load() {
+  state.goals = DEFAULTS.goals.map(function (g) {
+    return { name: g.name, target: g.target, years: g.years, infl: g.infl, have: g.have, sip: g.sip, prio: g.prio };
+  });
+  var raw = Store.get(KEY);
+  if (!raw) return false;
+  try {
+    var d = JSON.parse(raw);
+    Object.keys(d.fields || {}).forEach(function (k) { var e = $('#' + k); if (e) e.value = d.fields[k]; });
+    Object.keys(d.seg || {}).forEach(function (k) {
+      var g = $('#' + k); if (!g || !d.seg[k]) return;
+      $$('button', g).forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === d.seg[k]); });
+    });
+    if (d.goals && d.goals.length) state.goals = d.goals;
+    if (d.sel != null) state.sel = d.sel;
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ---------------- handoff with the rest of the suite --------------------
+   FIRE Lab knows what you save each month and what you expect it to earn.
+   Those are exactly the two numbers this page fights over, so read them
+   rather than asking twice; publish back what the goals take out of the pool.
+------------------------------------------------------------------------- */
+function renderFromSuite() {
+  var p = Kit.profile.get(), host = $('#fromSuite');
+  if (!p || (p.sipMonthly == null && p.inflation == null && p.returnAccum == null)) { host.hidden = true; return; }
+  host.hidden = false;
+  var chips = [];
+  if (p.currentAge) chips.push(['Age', p.currentAge]);
+  if (p.sipMonthly) chips.push(['Saving a month', fmtShort(p.sipMonthly)]);
+  if (p.inflation) chips.push(['Inflation', p.inflation + '%']);
+  if (p.returnAccum) chips.push(['Return', p.returnAccum + '%']);
+  if (p.fiAge) chips.push(['FI at', 'age ' + p.fiAge]);
+  if (p.currentAge && p.fiAge) chips.push(['Years to FI', p.fiAge - p.currentAge]);
+  $('#fromSuiteChips').innerHTML = chips.map(function (c) {
+    return '<span class="chip"><span class="k">' + c[0] + '</span><span class="v">' + c[1] + '</span></span>';
+  }).join('');
+}
+
+function pullFromSuite(silent) {
+  var p = Kit.profile.get();
+  if (!p) return false;
+  function set(id, v) { var e = $('#' + id); if (e && v != null && isFinite(v) && v > 0) e.value = v; }
+  /* The monthly saving in the FI plan is the same money these goals want. */
+  set('gPool', p.sipMonthly);
+  set('gInflation', p.inflation);
+  set('gLongReturn', p.returnAccum);
+  if (!silent) toast('Pulled from your plan');
+  return true;
+}
+
+function publish(r) {
+  Kit.profile.patch('goals', {
+    goalsMonthly: Math.round(r.allocated),
+    goalsRequiredMonthly: Math.round(r.totalRequired),
+    goalsLargestShortfall: Math.round(r.worst ? r.worst.planShortfall : 0),
+    goalsCount: r.goals.length
+  });
+}
+
+/* ---------------- hints on the input page ---------------- */
+function prioOf(v) {
+  for (var i = 0; i < PRIOS.length; i++) if (PRIOS[i].v === v) return PRIOS[i];
+  return PRIOS[1];
+}
+
+function hints(s, p, r) {
+  $('#poolWords').innerHTML = 'Everything below draws on this one number. Your goals currently ask for <b>' +
+    fmtShort(r.totalRequired) + ' a month</b>' +
+    (r.over ? ' — ' + fmtShort(r.gap) + ' more than you have.' : ', leaving ' + fmtShort(r.spare) + ' spare.');
+
+  r.goals.forEach(function (g, i) {
+    var foot = $$('#goalList .gcard')[i];
+    if (!foot) return;
+    foot = foot.querySelector('[data-role="foot"]');
+    if (!foot) return;
+    var extra = g.futureCost - g.futureCostGeneral;
+    foot.innerHTML =
+      '<b>' + fmtShort(g.futureCost) + '</b> by ' + (YEAR0 + Math.round(g.years)) +
+      ' at ' + pct(g.inflation, 1) + ' — ' +
+      (Math.abs(extra) < 1000
+        ? 'the same as general inflation would give.'
+        : (extra > 0 ? fmtShort(extra) + ' more' : fmtShort(-extra) + ' less') + ' than the general ' + pct(p.generalInflation, 1) + ' would have said.') +
+      ' Earning <b>' + pct(g.effReturn, 1) + '</b> over the horizon, it needs <b>' + fmtShort(g.required) + '/month</b>' +
+      (g.sip > 0 ? ' against the ' + fmtShort(g.sip) + ' going in.' : ' and nothing is going in.');
+  });
+
+  var gl = p.glide;
+  $('#ladder').innerHTML = [
+    { l: 'More than ' + gl.longYears + ' years out', w: 'equity-heavy', v: pct(gl.longReturn, 2), c: css('--s3') },
+    { l: 'Years ' + gl.shortYears + ' to ' + gl.longYears + ' out', w: 'hybrid', v: pct(gl.midReturn, 2), c: css('--s2') },
+    { l: 'The final ' + gl.shortYears + ' years', w: 'liquid and short debt', v: pct(gl.shortReturn, 2), c: css('--s1') }
+  ].map(function (x) {
+    return '<div class="rung"><span class="sw3" style="background:' + x.c + '"></span><span>' + x.l +
+      ' <span class="w">· ' + x.w + '</span></span><span class="v">' + x.v + '</span></div>';
+  }).join('');
+
+  var worstDrop = null;
+  r.goals.forEach(function (g) {
+    var d = g.required - g.requiredFlat;
+    if (d > 0 && (!worstDrop || d > worstDrop.d)) worstDrop = { d: d, g: g };
+  });
+  $('#glideWords').innerHTML = worstDrop
+    ? 'This is not a detail. ' + worstDrop.g.name + ' is ' + worstDrop.g.years + ' years out, so it earns <b>' +
+      pct(worstDrop.g.effReturn, 1) + '</b>, not ' + pct(gl.longReturn, 1) + '. Planning it at the equity number would have asked for ' +
+      fmtShort(worstDrop.g.requiredFlat) + ' a month instead of <b>' + fmtShort(worstDrop.g.required) + '</b> — short by ' +
+      fmtShort(worstDrop.d) + ' every month, and you would only find out at the end.'
+    : 'Every goal here is far enough out to sit at the long-horizon return.';
+}
+
+/* ---------------- plan ---------------- */
+function renderPlan(s, p, r) {
+  var C1 = css('--s1'), C2 = css('--s2'), C3 = css('--s3'), CRIT = css('--crit'), WARN = css('--warn'), INK3 = css('--ink-3');
+
+  /* ---- hero ---- */
+  var hero = $('#hero');
+  hero.className = 'hero ' + (r.over ? 'miss' : 'ok');
+  var short = r.goals.filter(function (g) { return g.planShortfall > 0.5; });
+  hero.innerHTML =
+    '<div class="kicker">' + r.goals.length + ' goal' + (r.goals.length === 1 ? '' : 's') + ', one pool</div>' +
+    '<div class="fig">' + fmtShort(r.totalRequired) + '<span class="u"> a month</span></div>' +
+    '<div class="cap">' +
+      (r.over
+        ? 'is what they ask for. You have <b>' + fmtShort(r.pool) + '</b> — short by <b>' + fmtShort(r.gap) + ' a month</b>. ' +
+          (short.length
+            ? short.length + ' goal' + (short.length === 1 ? '' : 's') + ' end' + (short.length === 1 ? 's' : '') + ' short, the worst by <b>' +
+              fmtShort(r.worst.planShortfall) + '</b>.'
+            : 'Re-splitting as goals complete still gets every one of them funded.')
+        : 'is what they ask for, against a pool of <b>' + fmtShort(r.pool) + '</b>. Every goal is funded, with <b>' +
+          fmtShort(r.spare) + ' a month</b> left over.') +
+    '</div>';
+
+  /* ---- tiles ---- */
+  var firstDone = r.first;
+  var tiles = [
+    { t: 'Asked for each month', v: fmtShort(r.totalRequired),
+      d: 'across ' + r.goals.length + ' goal' + (r.goals.length === 1 ? '' : 's') },
+    { t: 'Already going in', v: fmtShort(r.totalCommitted),
+      d: r.totalCommitted < r.totalRequired ? fmtShort(r.totalRequired - r.totalCommitted) + ' a month behind' : 'ahead of the requirement' },
+    { t: r.over ? 'Short each month' : 'Spare each month', v: fmtShort(r.over ? r.gap : r.spare),
+      d: r.over ? 'the pool cannot cover it' : 'after every goal is funded' },
+    { t: 'Largest shortfall', v: r.worst ? fmtShort(r.worst.planShortfall) : 'None',
+      d: r.worst ? r.worst.name + ', ' + (YEAR0 + Math.round(r.worst.years)) : 'every goal lands funded' }
+  ];
+  $('#tiles').innerHTML = tiles.map(function (x) {
+    return '<div class="tile"><div class="t">' + x.t + '</div><div class="v">' + x.v + '</div><div class="d">' + x.d + '</div></div>';
+  }).join('');
+
+  /* ---- goal by goal ---- */
+  var sorted = r.goals.slice().sort(function (a, b) { return a.years - b.years; });
+  $('#goalRows').innerHTML = sorted.map(function (g) {
+    var f = Math.max(0, Math.min(1, g.planFunded));
+    var tone = f >= 0.999 ? C3 : f >= 0.75 ? WARN : CRIT;
+    var pr = prioOf(g.priority);
+    return '<div class="grow">' +
+      '<div class="gl"><span class="n">' + esc(g.name) + '</span>' +
+        '<span class="w">' + (YEAR0 + Math.round(g.years)) + ' · ' + pr.l.toLowerCase() + '</span>' +
+        '<span class="p" style="color:' + tone + '">' + Math.round(f * 100) + '%</span></div>' +
+      '<div class="gtk"><i style="width:' + (f * 100) + '%;background:' + tone + '"></i>' +
+        '<i style="width:' + ((1 - f) * 100) + '%;background:transparent"></i></div>' +
+      '<div class="gm">' +
+        '<span>Costs <b>' + fmtShort(g.futureCost) + '</b> then</span>' +
+        '<span>Wants <b>' + fmtShort(g.required) + '</b>/mo</span>' +
+        '<span>Gets <b>' + fmtShort(g.alloc) + '</b>/mo</span>' +
+        (g.planShortfall > 0.5 ? '<span style="color:' + CRIT + '">Short <b style="color:' + CRIT + '">' + fmtShort(g.planShortfall) + '</b></span>' : '<span>Funded</span>') +
+      '</div>' +
+      (g.planShortfall > 0.5 ? levers(g) : '') +
+    '</div>';
+  }).join('');
+
+  /* ---- what falls due ---- */
+  var span = Math.max(1, Math.ceil(r.horizonYears));
+  var due = [], k;
+  for (k = 0; k <= span; k++) {
+    var cost = 0, have = 0;
+    r.goals.forEach(function (g) {
+      if (g.years > k + 0.001) return;
+      cost += g.futureCost;
+      have += Math.min(g.planCorpus, g.futureCost);
+    });
+    due.push({ t: k, cost: cost, have: have });
+  }
+  /* No end labels here: both lines finish in the same corner as the marker for
+     the last goal, and three numbers stacked on one line is worse than none.
+     "Show numbers" underneath carries the exact figures. */
+  var dueSeries = [
+    { name: 'Falls due', color: C2, type: 'area', opacity: .15, values: due.map(function (x) { return x.cost; }) },
+    { name: 'What you will have', color: C3, type: 'line', values: due.map(function (x) { return x.have; }) }
+  ];
+  legend($('#lg-due'), dueSeries);
+  drawChart($('#c-due'), {
+    x: due, series: dueSeries, height: 250,
+    xLabel: function (i) { return i === 0 ? 'now' : 'y' + i; },
+    xTip: function (i) { return i === 0 ? 'today' : 'year ' + i + '  ·  ' + (YEAR0 + i); },
+    tip: $('#t-due'),
+    markers: thinOut(sorted, span).map(function (g) {
+      return { i: Math.round(g.years), label: shortName(g.name), color: g.planShortfall > 0.5 ? CRIT : C3 };
+    }),
+    extraTip: function (i) {
+      var d = due[i].cost - due[i].have;
+      return d > 0.5
+        ? '<div class="tr" style="border-top:1px solid var(--hair);margin-top:5px;padding-top:5px">Short by<b>' + fmtShort(d) + '</b></div>'
+        : '';
+    }
+  });
+  miniTable('tb-due', ['Year', 'Falls due', 'You have', 'Short'], due.map(function (x, i) {
+    return [i === 0 ? 'now' : YEAR0 + i, fmtShort(x.cost), fmtShort(x.have), fmtShort(Math.max(0, x.cost - x.have))];
+  }));
+
+  /* ---- required vs pool over time ---- */
+  var tl = r.timeline, step = Math.max(1, Math.ceil(tl.length / 180)), pts = [];
+  for (k = 0; k < tl.length; k += step) pts.push(tl[k]);
+  if (pts.length && pts[pts.length - 1] !== tl[tl.length - 1]) pts.push(tl[tl.length - 1]);
+  var poolSeries = [
+    { name: 'What the live goals ask for', color: C2, type: 'area', opacity: .15, values: pts.map(function (x) { return x.need; }) },
+    { name: 'Your pool', color: C1, type: 'line', dash: true, values: pts.map(function (x) { return x.pool; }) },
+    { name: 'Actually going in', color: C3, type: 'line', values: pts.map(function (x) { return x.got; }) }
+  ];
+  legend($('#lg-pool'), poolSeries);
+  drawChart($('#c-pool'), {
+    x: pts, series: poolSeries, height: 230,
+    xLabel: function (i) { return pts[i].m <= 1 ? 'now' : 'y' + Math.round(pts[i].m / 12); },
+    xTip: function (i) { return 'month ' + pts[i].m + '  ·  year ' + (pts[i].m / 12).toFixed(1); },
+    tip: $('#t-pool'),
+    markers: r.handoffs.slice(0, 4).map(function (h) {
+      return { i: nearest(pts, h.month), label: shortName(h.from) + ' done', color: C3 };
+    })
+  });
+
+  /* ---- one goal against its target ---- */
+  renderPills(r);
+  var sel = r.goals[Math.min(state.sel, r.goals.length - 1)];
+  if (sel) {
+    var raw = { target: sel.target, have: sel.have, inflation: sel.inflation };
+    var atNow = G.path(raw, p.glide, sel.sip, sel.years);
+    var atPlan = G.path(raw, p.glide, sel.alloc, sel.years);
+    var oneSeries = [
+      { name: 'What it will cost', color: C2, type: 'line', values: atNow.map(function (x) { return x.target; }), endLabel: true },
+      { name: 'At ' + fmtShort(sel.sip) + '/mo today', color: INK3, type: 'line', dash: true, values: atNow.map(function (x) { return x.bal; }) },
+      { name: 'At ' + fmtShort(sel.alloc) + '/mo from the plan', color: C3, type: 'area', opacity: .14, values: atPlan.map(function (x) { return x.bal; }) }
+    ];
+    legend($('#lg-one'), oneSeries);
+    drawChart($('#c-one'), {
+      x: atNow, series: oneSeries, height: 240,
+      xLabel: function (i) { return i === 0 ? 'now' : 'y' + Math.round(atNow[i].t); },
+      xTip: function (i) { return i === 0 ? 'today' : 'year ' + atNow[i].t.toFixed(1); },
+      tip: $('#t-one')
+    });
+  }
+
+  /* ---- handoffs ---- */
+  var hs = r.handoffs;
+  $('#handoffs').innerHTML = (hs.length
+    ? hs.map(function (h) {
+        return '<div class="rung"><span class="sw3" style="background:' + C3 + '"></span>' +
+          '<span>' + esc(h.from) + ' completes in ' + (YEAR0 + Math.round(h.month / 12)) +
+          '<span class="w"> · ' + (p.mode === 'static'
+            ? 'and its instalment stops'
+            : (h.to ? 'most of it goes to ' + esc(h.to.name) : 'and the pool has slack')) + '</span></span>' +
+          '<span class="v">' + fmtShort(h.freed) + '/mo</span></div>';
+      }).join('')
+    : '<p class="hint" style="margin:0">Nothing completes before the last goal, so no instalment is ever freed up.</p>') +
+    (r.resplitGain > 0.5
+      ? '<p class="hint" style="margin-top:9px">Moving each freed instalment to whoever still needs it is worth <b>' +
+        fmtShort(r.resplitGain) + '</b> of shortfall closed, against letting it lapse into spending. It costs nothing but a standing instruction on the day.</p>'
+      : '<p class="hint" style="margin-top:9px">Re-splitting the freed instalments changes nothing here — the goals that complete late are already funded.</p>');
+}
+
+function levers(g) {
+  var L = g.levers, gone = L.cutPct >= 0.995;
+  return '<div class="lev">' +
+    '<div class="levit"><div class="k">Add a month</div><div class="v">' + fmtShort(L.addMonthly) + '</div>' +
+      '<div class="s">on top of the ' + fmtShort(g.sip) + ' going in now</div></div>' +
+    '<div class="levit"><div class="k">Or delay it</div><div class="v">' +
+      (L.delayYears == null ? 'No help' : 'By ' + L.delayYears + ' yr') + '</div>' +
+      '<div class="s">' + (L.delayYears == null
+        ? 'even 25 more years does not catch the inflating target'
+        : 'to ' + (YEAR0 + Math.round(g.years + L.delayYears)) + ', target and all') + '</div></div>' +
+    /* A 100% cut is not a smaller goal, it is no goal — say that instead. */
+    '<div class="levit"><div class="k">Or want less</div><div class="v">' +
+      (gone ? 'Drop it' : '−' + Math.round(L.cutPct * 100) + '%') + '</div>' +
+      '<div class="s">' + (gone
+        ? 'nothing is reaching this one, so there is no smaller version of it to fund'
+        : fmtShort(L.cutTo) + ' in today\'s money instead of ' + fmtShort(g.target)) + '</div></div>' +
+  '</div>';
+}
+
+/* Markers crowd each other when two goals land in the same couple of years.
+   Keep the first of each cluster, at most four. */
+function thinOut(sorted, span) {
+  var out = [], gap = Math.max(1, span / 8);
+  sorted.forEach(function (g) {
+    if (out.length >= 4) return;
+    if (out.length && g.years - out[out.length - 1].years < gap) return;
+    out.push(g);
+  });
+  return out;
+}
+
+function renderPills(r) {
+  $('#goalPills').innerHTML = r.goals.map(function (g, i) {
+    return '<button class="pill" type="button" data-goal="' + i + '" aria-pressed="' + (i === Math.min(state.sel, r.goals.length - 1)) + '">' + esc(shortName(g.name)) + '</button>';
+  }).join('');
+}
+
+function nearest(pts, m) {
+  var best = 0, bd = Infinity;
+  for (var i = 0; i < pts.length; i++) {
+    var d = Math.abs(pts[i].m - m);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+function shortName(n) {
+  n = String(n || '').trim();
+  return n.length > 13 ? n.slice(0, 12) + '…' : n;
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+  });
+}
+
+function miniTable(id, head, body) {
+  var h = '<table><thead><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>';
+  h += body.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('');
+  $('#' + id).innerHTML = h + '</tbody></table>';
+}
+
+/* ---------------- actions ---------------- */
+function renderActions(s, p, r) {
+  var out = [], sorted = r.goals.slice().sort(function (a, b) { return a.years - b.years; });
+
+  if (r.over) {
+    out.push({
+      sev: 0, ico: '⚠', tone: '--crit',
+      nm: 'Your goals want ' + fmtShort(r.gap) + ' a month more than you save',
+      nt: 'Together they ask for ' + fmtShort(r.totalRequired) + ' against a pool of ' + fmtShort(r.pool) +
+          '. Nothing here is wrong yet — but the arithmetic has already decided which goals go short, and it is worth deciding that yourself instead.',
+      amt: 'Essentials are filled first: ' + tierLine(r, 'essential') + '.'
+    });
+  } else {
+    out.push({
+      sev: 0, ico: '✓', tone: '--s3',
+      nm: 'Every goal is funded, with ' + fmtShort(r.spare) + ' a month to spare',
+      nt: 'At these targets, horizons and returns the pool covers all of them. The spare belongs somewhere deliberate — an extra goal, the FI corpus, or a larger buffer on the goal that is least certain.',
+      amt: 'Asked for ' + fmtShort(r.totalRequired) + ' of ' + fmtShort(r.pool) + '.'
+    });
+  }
+
+  sorted.forEach(function (g) {
+    if (g.planShortfall <= 0.5) return;
+    var L = g.levers, pr = prioOf(g.priority);
+    out.push({
+      sev: g.priority === 'essential' ? 1 : g.priority === 'important' ? 2 : 3,
+      ico: '◎', tone: pr.tone,
+      nm: esc(g.name) + ' lands ' + fmtShort(g.planShortfall) + ' short in ' + (YEAR0 + Math.round(g.years)),
+      nt: 'It will cost ' + fmtShort(g.futureCost) + ' by then at ' + pct(g.inflation, 1) + ' a year. The plan can only put ' +
+          fmtShort(g.alloc) + ' a month behind it against the ' + fmtShort(g.required) + ' it wants, so it arrives ' +
+          Math.round(Math.max(0, 1 - g.planFunded) * 100) + '% unfunded.',
+      amt: 'Three ways out: <b>' + fmtShort(L.addMonthly) + ' a month</b> more, or ' +
+           (L.delayYears == null ? 'nothing inside 25 years of delay helps — the target inflates faster than this money grows' : 'wait <b>' + L.delayYears + ' more years</b>') +
+           ', or ' + (L.cutPct >= 0.995
+             ? 'take it off the list — at this allocation there is no smaller version of it to fund'
+             : 'want <b>' + Math.round(L.cutPct * 100) + '% less</b> — ' + fmtShort(L.cutTo) + " in today's money") + '.'
+    });
+  });
+
+  /* The horizon effect, priced. */
+  var drop = null;
+  r.goals.forEach(function (g) {
+    var d = g.required - g.requiredFlat;
+    if (d > 1 && (!drop || d > drop.d)) drop = { d: d, g: g };
+  });
+  if (drop) {
+    out.push({
+      sev: 4, ico: '↗', tone: '--s2',
+      nm: 'Winding down to debt before each date is not free',
+      nt: esc(drop.g.name) + ' is ' + drop.g.years + ' years out, but the last ' + p.glide.shortYears +
+          ' of those are spent in debt and the ones before that in hybrid, so the money compounds at ' + pct(drop.g.effReturn, 1) +
+          ' — not the ' + pct(p.glide.longReturn, 1) + ' you would use for a corpus you never have to touch. That is not pessimism. It is what it costs to be certain the money is there on the day.',
+      amt: 'A calculator using one equity return would ask for ' + fmtShort(drop.g.requiredFlat) + ' a month. It is really <b>' +
+           fmtShort(drop.g.required) + '</b> — ' + fmtShort(drop.d) + ' a month of quiet underfunding.'
+    });
+  }
+
+  /* Per-goal inflation, priced. */
+  var infl = null;
+  r.goals.forEach(function (g) {
+    var d = g.futureCost - g.futureCostGeneral;
+    if (d > 1000 && (!infl || d > infl.d)) infl = { d: d, g: g };
+  });
+  if (infl) {
+    out.push({
+      sev: 5, ico: '↗', tone: '--s1',
+      nm: esc(infl.g.name) + ' inflates at ' + pct(infl.g.inflation, 1) + ', not ' + pct(p.generalInflation, 1),
+      nt: 'Fees, weddings and medical care have run well ahead of the headline number for years. Using one inflation rate for every goal understates the ones that matter most, usually the ones you cannot skip.',
+      amt: 'The difference is <b>' + fmtShort(infl.d) + '</b> on this goal alone — ' +
+           fmtShort(infl.g.futureCost) + ' instead of ' + fmtShort(infl.g.futureCostGeneral) + '.'
+    });
+  }
+
+  /* Freed-up money. */
+  var h0 = r.handoffs.length ? r.handoffs[0] : null;
+  if (h0) {
+    out.push({
+      sev: 6, ico: '⇄', tone: '--s3',
+      nm: 'When ' + esc(h0.from) + ' is paid for, ' + fmtShort(h0.freed) + ' a month comes free',
+      nt: p.mode === 'static'
+        ? 'On the setting you have chosen that instalment simply stops, which in practice means it gets spent. Switch the setting on the Goals tab to see what happens if it moves instead.'
+        : 'That is in ' + (YEAR0 + Math.round(h0.month / 12)) + '. ' +
+          (h0.to ? 'Most of it should go to ' + esc(h0.to.name) + ' — ' + fmtShort(h0.to.amount) + ' a month more from that date.'
+                 : 'Nothing else needs it, so it belongs in the FI corpus.') +
+          ' It only happens if you move the standing instruction; a completed SIP that is never redirected is a raise you gave yourself.',
+      amt: r.resplitGain > 0.5
+        ? 'Redirecting every freed instalment closes <b>' + fmtShort(r.resplitGain) + '</b> of total shortfall.'
+        : ''
+    });
+  }
+
+  /* What dropping the optional goals would release. */
+  var opt = r.goals.filter(function (g) { return g.priority === 'optional'; });
+  if (opt.length && r.over) {
+    var optGot = 0, optNeed = 0;
+    opt.forEach(function (g) { optGot += g.alloc; optNeed += g.required; });
+    var names = opt.map(function (g) { return esc(g.name); }).join(', ');
+    out.push({
+      sev: 7, ico: '−', tone: '--ink-3',
+      nm: optGot > 1
+        ? 'Dropping the optional goals would release ' + fmtShort(optGot) + ' a month'
+        : 'The pool never reaches the optional goals at all',
+      nt: optGot > 1
+        ? names + ' — ' + (optGot >= r.gap
+            ? 'enough to close the gap on everything above them. That is the trade, stated plainly: these, or the shortfalls above.'
+            : 'which still leaves ' + fmtShort(r.gap - optGot) + ' a month unfunded. Even dropping them does not fix this on its own.')
+        : names + ' ' + (opt.length === 1 ? 'wants' : 'want') + ' ' + fmtShort(optNeed) +
+          ' a month, and the essentials use the pool up first. That is what marking a goal optional does here — it does not get funded late, it does not get funded at all. Either it moves up the list, or it comes off it.',
+      amt: ''
+    });
+  }
+
+  var soon = r.goals.filter(function (g) { return g.years > 0 && g.years <= p.glide.shortYears; });
+  if (soon.length) {
+    out.push({
+      sev: 8, ico: '⌛', tone: '--warn',
+      nm: soon.length === 1 ? esc(soon[0].name) + ' is close enough that it should not be in equity'
+                            : soon.length + ' goals are close enough that they should not be in equity',
+      nt: 'Inside the last ' + p.glide.shortYears + ' years there is no time to sit out a bad market. If money for ' +
+          soon.map(function (g) { return esc(g.name); }).join(' or ') +
+          ' is in equity funds today, moving it to short debt is the one action on this page that is about risk rather than arithmetic.',
+      amt: 'This plan already assumes ' + pct(p.glide.shortReturn, 2) + ' on it. If it is invested for more than that, it is also exposed to more than that.'
+    });
+  }
+
+  out.push({
+    sev: 9, ico: '◇', tone: '--ink-3',
+    nm: 'This pool is the same money your FI plan is counting on',
+    nt: 'Every rupee committed here is a rupee not compounding towards financial independence. That is not an argument against goals — a wedding does not wait for your corpus — but the FI date on the projection assumes savings this page has already spent.',
+    amt: r.allocated > 0 ? 'Goals take <b>' + fmtShort(r.allocated) + ' a month</b> out of it.' : ''
+  });
+
+  out.sort(function (a, b) { return a.sev - b.sev; });
+  var sev = ['The crux', 'Do first', 'Soon', 'Worth doing', 'Worth knowing', 'Worth knowing', 'Worth doing', 'A choice', 'About risk', 'Beyond this page'];
+  $('#actList').innerHTML = out.map(function (a) {
+    return '<div class="act">' +
+      '<span class="badge" style="background:var(' + a.tone + ');color:#fff">' + a.ico + '</span>' +
+      '<div class="bd"><div class="nm">' + a.nm +
+      '<span class="prio" style="background:var(' + a.tone + ')">' + (sev[a.sev] || 'Consider') + '</span></div>' +
+      '<div class="nt">' + a.nt + '</div>' +
+      (a.amt ? '<div class="amt">' + a.amt + '</div>' : '') + '</div></div>';
+  }).join('');
+
+  $('#actIntro').innerHTML = 'Ordered by what breaks first. ' +
+    (r.over
+      ? 'The pool is <b>' + fmtShort(r.gap) + ' a month short</b> of what these goals need, so at least one of them ends underfunded — the list below says which, and what each fix actually costs.'
+      : 'The pool covers every goal here with <b>' + fmtShort(r.spare) + ' a month spare</b>. The list below is about keeping it that way.');
+  $('#fireNote').textContent = 'These goals take ' + fmtShort(r.allocated) + ' a month out of the same savings the FI projection assumes.';
+}
+
+function tierLine(r, tier) {
+  var gs = r.goals.filter(function (g) { return g.priority === tier; });
+  if (!gs.length) return 'nothing is marked essential, so the split is decided entirely by what is important';
+  var t = 0;
+  gs.forEach(function (g) { t += g.required; });
+  return gs.map(function (g) { return esc(g.name); }).join(', ') + (gs.length === 1 ? ' takes ' : ' take ') +
+    fmtShort(t) + ' a month before anything else is funded';
+}
+
+/* ---------------- recompute ---------------- */
+var tmr = null;
+function recompute() {
+  clearTimeout(tmr);
+  tmr = setTimeout(function () {
+    var s = readUI();
+    var p = toParams(s);
+    var r = G.plan(p);
+    LAST = { s: s, p: p, r: r };
+    hints(s, p, r);
+    if ($('#pg-plan').classList.contains('on')) renderPlan(s, p, r);
+    renderActions(s, p, r);
+    save();
+    publish(r);
+  }, 90);
+}
+
+/* ---------------- wiring ---------------- */
+Kit.initShell({
+  tool: 'goals',
+  resetKey: KEY,
+  onChange: function () { recompute(); },
+  onTheme: function () { if (LAST && $('#pg-plan').classList.contains('on')) renderPlan(LAST.s, LAST.p, LAST.r); },
+  onTab: function (t) { if (t === 'plan' && LAST) renderPlan(LAST.s, LAST.p, LAST.r); }
+});
+
+document.addEventListener('input', function (e) { if (e.target.classList.contains('inp') && e.target.id) recompute(); });
+
+$('#addGoal').addEventListener('click', function () {
+  state.goals.push({ name: 'New goal', target: 1000000, years: 5, infl: 6, have: 0, sip: 0, prio: 'important' });
+  buildGoals(); recompute();
+});
+
+$('#presets').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-preset]'); if (!b) return;
+  var pr = PRESETS[+b.dataset.preset];
+  state.goals.push({ name: pr.name, target: pr.target, years: pr.years, infl: pr.infl, have: pr.have, sip: pr.sip, prio: pr.prio });
+  buildGoals(); recompute();
+  toast('Added ' + pr.name);
+});
+
+$('#goalPills').addEventListener('click', function (e) {
+  var b = e.target.closest('[data-goal]'); if (!b) return;
+  state.sel = +b.dataset.goal;
+  if (LAST) renderPlan(LAST.s, LAST.p, LAST.r);
+  save();
+});
+
+$('#pullSuite').addEventListener('click', function () { pullFromSuite(false); recompute(); });
+
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-tbl]'); if (!b) return;
+  var t = $('#' + b.dataset.tbl); t.classList.toggle('on');
+  b.textContent = t.classList.contains('on') ? 'Hide numbers' : 'Show numbers';
+});
+
+var rt = null;
+window.addEventListener('resize', function () {
+  clearTimeout(rt);
+  rt = setTimeout(function () { if (LAST && $('#pg-plan').classList.contains('on')) renderPlan(LAST.s, LAST.p, LAST.r); }, 180);
+});
+
+/* ---------------- boot ---------------- */
+var had = load();
+renderFromSuite();
+if (!had) pullFromSuite(true);      /* first visit: start from the plan, not from nothing */
+buildPresets();
+buildGoals();
+recompute();
+})();
+</script>
+</body>
+</html>
