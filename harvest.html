@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=5">
+<title>Harvest — Capital Gains &amp; Tax-Loss Harvesting</title>
+<meta name="description" content="Client-side lot-level capital gains for Indian investors: LTCG/STCG classification, the ₹1.25 L exemption, grandfathering, loss set-off and carry-forward, and which lots to redeem.">
+<meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Harvest">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232a78d6'/%3E%3Cpath d='M17 50 V38 M32 50 V29 M47 50 V17' fill='none' stroke='%23fff' stroke-width='6' stroke-linecap='round'/%3E%3Cpath d='M11 24 H53' fill='none' stroke='%23fff' stroke-width='4.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="lib/kit.css">
+<script src="lib/kit.js"></script>
+<script src="lib/chart.js"></script>
+<style>
+/* ============ Harvest only ============
+   Shared tokens and components live in lib/kit.css. */
+
+/* one holding, one card */
+.lot{background:var(--surface-2);border:1px solid var(--hair);border-left:3px solid var(--axis);border-radius:13px;padding:11px 12px;margin-bottom:9px}
+.lot.lt{border-left-color:var(--s3)}
+.lot.st{border-left-color:var(--s2)}
+.lot.loss{border-left-color:var(--crit)}
+.lot .lh{display:flex;gap:7px;align-items:center;margin-bottom:9px}
+.lot .lh .nm{flex:1;min-width:0;height:38px;font-size:14px;font-weight:620}
+.lot .del{width:38px;height:38px;border-radius:10px;border:1px solid var(--hair);background:var(--surface-1);color:var(--crit);cursor:pointer;font-size:16px;line-height:1;flex:none}
+.lot .lg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(min-width:560px){.lot .lg{grid-template-columns:repeat(3,1fr)}}
+.lot .lg .lb{font-size:11px;margin-bottom:4px}
+.lot .lg .inp{height:40px;font-size:13.5px}
+.lot .lg select.inp{background-position:calc(100% - 17px) 18px,calc(100% - 12px) 18px}
+.lot input[type=date]{font-size:13px}
+:root[data-theme="dark"] .lot input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1) opacity(.6)}
+@media(prefers-color-scheme:dark){:root[data-theme="auto"] .lot input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1) opacity(.6)}}
+.lot .lstat{margin:9px 0 0;font-size:11.5px;color:var(--ink-3);line-height:1.45}
+.lot .lstat b{color:var(--ink-2);font-weight:620}
+.lot .lstat .tagm{font-weight:700;letter-spacing:.05em;text-transform:uppercase;font-size:9.5px;padding:2px 6px;border-radius:5px;color:#fff;margin-right:6px;vertical-align:1px}
+
+/* the headline instruction sits in the kit hero; just keep it readable when narrow */
+@media(max-width:400px){.hero .fig{font-size:35px}}
+
+/* set-off trace and the carry-forward ledger */
+.flow{display:flex;flex-direction:column;gap:7px}
+.flowrow{display:flex;align-items:center;gap:9px;font-size:12.5px;padding:9px 11px;border-radius:11px;background:var(--surface-2);border:1px solid var(--hair)}
+.flowrow .fa{color:var(--ink-3);flex:none}
+.flowrow .fv{margin-left:auto;font-weight:650;font-variant-numeric:tabular-nums;flex:none}
+.flowrow .fv.good{color:var(--good-ink)}
+.flowrow .fv.bad{color:var(--crit)}
+
+/* the tax computation, written out — one row per head, working underneath,
+   so nothing has to scroll sideways on a phone */
+.calcrow{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;padding:9px 0;border-bottom:1px solid var(--hair)}
+.calcrow:last-child{border-bottom:0}
+.calcrow .ck{font-size:13px;font-weight:620}
+.calcrow .cv{margin-left:auto;font-size:13.5px;font-weight:660;font-variant-numeric:tabular-nums;flex:none}
+.calcrow .cw{flex-basis:100%;font-size:11.5px;color:var(--ink-3);line-height:1.45;font-variant-numeric:tabular-nums}
+.calcrow.mut .ck,.calcrow.mut .cv{color:var(--ink-3);font-weight:560}
+.calcrow.tot{border-top:1px solid var(--hair);border-bottom:0;margin-top:3px;padding-top:11px}
+.calcrow.tot .ck{font-size:14px;font-weight:700}
+.calcrow.tot .cv{font-size:17px;font-weight:700;letter-spacing:-.02em}
+
+/* two redemption orderings, side by side */
+.twoup{display:grid;grid-template-columns:1fr;gap:10px}
+@media(min-width:600px){.twoup{grid-template-columns:1fr 1fr}}
+.pcol{background:var(--surface-2);border:1px solid var(--hair);border-radius:13px;padding:12px 13px}
+.pcol.win{border-color:var(--s3);box-shadow:0 0 0 1px var(--s3)}
+.pcol .ph{font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.pcol .pn{font-size:21px;font-weight:700;letter-spacing:-.03em;margin-top:6px;font-variant-numeric:tabular-nums}
+.pcol .ps{font-size:11.5px;color:var(--ink-3);margin-top:3px;line-height:1.35}
+.prow{display:flex;gap:8px;align-items:baseline;font-size:12px;padding:6px 0;border-bottom:1px solid var(--hair);font-variant-numeric:tabular-nums}
+.prow:last-child{border-bottom:0}
+.prow .pk{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-2)}
+.prow .pv{margin-left:auto;font-weight:620;flex:none}
+.prow .pv.mut{color:var(--ink-3);font-weight:560}
+</style>
+</head>
+<body>
+
+<div class="appbar">
+  <div id="toolSwitch"></div>
+  <div class="spacer"></div>
+  <button class="ghostbtn" id="installBtn" hidden>Install</button>
+  <button class="iconbtn" id="themeBtn" title="Theme" aria-label="Toggle theme">◐</button>
+  <button class="iconbtn" id="resetBtn" title="Reset to defaults" aria-label="Reset">↺</button>
+</div>
+
+<main>
+<!-- ============================ HOLDINGS ============================ -->
+<section class="tabpage on" id="pg-holdings">
+
+  <div class="linkcard" id="fromSuite" hidden>
+    <div class="lh"><span class="tag">Your plan</span> <span>Read from the other tools</span></div>
+    <div class="chips" id="fromSuiteChips"></div>
+    <button class="addbtn" type="button" id="pullSuite" style="margin-top:10px">Pull these into the fields below</button>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s1-soft);color:var(--s1)">≣</span><h2>Your lots<span class="sub"> · one row per purchase</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <p class="hint" style="margin-top:0">Tax is worked out per lot, not per fund. A SIP creates a lot every month, so the honest version of this page has a lot of rows — start with the largest and add the rest as they matter. Units and prices can be per-unit NAV or per-share price; only the product has to be right.</p>
+      <p class="hint">Asset class decides both the holding period and the rate. <b>Equity</b> is listed shares and equity-oriented funds. <b>Debt fund</b> is anything taxed as a debt fund, including hybrids below the equity threshold. <b>Gold, other</b> covers gold ETFs, sovereign gold bonds, unlisted shares and the rest.</p>
+      <div id="lotList"></div>
+      <button class="addbtn" type="button" id="addLot">+ Add a lot</button>
+    </div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s2-soft);color:var(--s2)">⌗</span><h2>The year and the rules<span class="sub"> · which regime you are being taxed under</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row two">
+        <label class="f"><span class="lb">Financial year</span>
+          <select class="inp" id="hFy"></select>
+          <span class="hint" id="hFyWords"></span>
+        </label>
+        <label class="f"><span class="lb">Your marginal slab rate</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="hSlab" value="30" min="0" max="45" step="1"><span class="unit r">%</span></span>
+          <span class="hint">What debt-fund and gold short-term gains are taxed at.</span>
+        </label>
+      </div>
+      <div class="row"><span class="lb" style="display:block;font-size:12.5px;color:var(--ink-2);font-weight:560;margin-bottom:5px">Long-term period for anything that is not equity</span>
+        <div class="seg" id="hPeriod" data-seg>
+          <button type="button" data-v="24" aria-pressed="true">24 months</button>
+          <button type="button" data-v="36" aria-pressed="false">36 months</button>
+        </div>
+        <span class="hint">Sales on or after 23 July 2024 use 24 months. The 36-month rule is here for older sales and to show what it would have cost you.</span>
+      </div>
+      <label class="sw"><input type="checkbox" id="hGrandfather" checked><span class="track"></span><span class="txt">Apply grandfathering to equity bought before 1 Feb 2018</span></label>
+      <p class="hint">Cost becomes the higher of what you paid and the 31 January 2018 price, capped at the sale price. You need that day's NAV per lot — it is on every AMC and exchange site.</p>
+      <label class="sw"><input type="checkbox" id="hCess" checked><span class="track"></span><span class="txt">Add 4% health &amp; education cess</span></label>
+      <div class="row">
+        <label class="f"><span class="lb">Round-trip cost of selling and rebuying</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="hFriction" value="0.02" min="0" max="2" step="0.01"><span class="unit r">%</span></span>
+          <span class="hint">Equity mutual funds: STT is 0.001% on redemption and exit load is zero past 12 months, so this is near enough nothing. Direct shares: about 0.2% round trip in STT and brokerage, plus the spread.</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:rgba(208,59,59,.12);color:var(--crit)">↺</span><h2>Already booked, and losses brought forward<span class="sub"> · what the year has on it</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <p class="grp-t">Realised so far this financial year</p>
+      <div class="row two">
+        <label class="f"><span class="lb">Equity long-term gains</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="hRealLt112A" value="0" min="0" step="10000"></span>
+          <span class="hint">These eat the ₹1.25 L exemption first.</span>
+        </label>
+        <label class="f"><span class="lb">Equity short-term gains</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="hRealSt111A" value="0" min="0" step="10000"></span>
+        </label>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb">Other long-term gains</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="hRealLt112" value="0" min="0" step="10000"></span>
+          <span class="hint">Debt, gold, property.</span>
+        </label>
+        <label class="f"><span class="lb">Slab-rate gains</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="hRealStSlab" value="0" min="0" step="10000"></span>
+        </label>
+      </div>
+      <div class="divider"></div>
+      <p class="grp-t">Losses carried forward from earlier years</p>
+      <div class="row two">
+        <label class="f"><span class="lb">Short-term loss</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="hCfStcl" value="0" min="0" step="10000"></span>
+        </label>
+        <label class="f"><span class="lb">It arose in</span>
+          <select class="inp" id="hCfStclFy"></select>
+        </label>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb">Long-term loss</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="hCfLtcl" value="0" min="0" step="10000"></span>
+        </label>
+        <label class="f"><span class="lb">It arose in</span>
+          <select class="inp" id="hCfLtclFy"></select>
+        </label>
+      </div>
+      <p class="hint">A capital loss can be carried forward for eight assessment years after the one it arose in — but only if you filed that year's return by the due date. Miss the date and the loss is gone.</p>
+    </div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s3-soft);color:var(--s3)">⇄</span><h2>If you need to take money out<span class="sub"> · which lots to sell</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row">
+        <label class="f"><span class="lb">Cash you want in hand</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="hTarget" value="1200000" min="0" step="50000"></span>
+          <span class="hint" id="hTargetWords"></span>
+        </label>
+      </div>
+      <p class="hint">Fund houses redeem units first-in-first-out unless you tell them otherwise. Demat shares you can pick. Where you have the choice, the ordering below is worth real money.</p>
+    </div>
+  </div>
+
+  <div class="card" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s1-soft);color:var(--s1)">↗</span><h2>Looking ahead<span class="sub"> · harvesting every year vs never</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row two">
+        <label class="f"><span class="lb">Years to project</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="numeric" id="hYears" value="20" min="2" max="40"><span class="unit r">yr</span></span>
+        </label>
+        <label class="f"><span class="lb">Equity growth a year</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="hGrowth" value="12" min="0" max="30" step="0.25"><span class="unit r">%</span></span>
+        </label>
+      </div>
+      <p class="hint">The projection assumes the exemption and the rate stay where they are. Both have moved twice since 2018, so read the shape rather than the last digit.</p>
+    </div>
+  </div>
+
+  <div class="note">
+    Everything here is a computation of the rules as they stand for transfers on or after
+    23 July 2024, applied to the lots you typed in. It is not tax advice, it does not know
+    about your other income, and it ignores surcharge — which starts to bite above ₹50 L of
+    total income. Treat the rupee figures as indicative and check them against your own
+    computation before you file. Everything runs in your browser; nothing is sent anywhere.
+  </div>
+</section>
+
+<!-- ============================ ANALYSIS ============================ -->
+<section class="tabpage" id="pg-analysis">
+  <div class="hero" id="hero"></div>
+  <div class="tiles" id="tiles"></div>
+
+  <div class="chartcard">
+    <h3>Where the unrealised gain sits</h3>
+    <p class="why">Lots in order: everything already past its long-term date first, then the rest by how soon they get there. Losses are drawn as a positive band because they are just as useful as a gain is expensive — they are what you set off against.</p>
+    <div class="legend" id="lg-lots"></div>
+    <div class="chartwrap"><svg class="plot" id="c-lots"></svg><div class="tip" id="t-lots"></div></div>
+    <button class="tblbtn" data-tbl="tb-lots" type="button">Show numbers</button>
+    <div class="minitbl" id="tb-lots"></div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s2-soft);color:var(--s2)">∑</span><h2>What selling everything would cost</h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div id="calcRows"></div>
+      <div class="divider"></div>
+      <p class="grp-t">How the losses were set off</p>
+      <div class="flow" id="setoff"></div>
+      <p class="hint" id="setoffNote"></p>
+    </div>
+  </div>
+
+  <div class="chartcard" id="redChart">
+    <h3>Taking money out: first-in-first-out vs picking lots</h3>
+    <p class="why">The same rupees in your hand, taxed two ways. FIFO sells the oldest units, which are usually the ones with the largest gain. Picking lots sells the ones that cost least to sell first — losses, then long-term gains near the exemption, then everything else.</p>
+    <div class="legend" id="lg-red"></div>
+    <div class="chartwrap"><svg class="plot" id="c-red"></svg><div class="tip" id="t-red"></div></div>
+    <button class="tblbtn" data-tbl="tb-red" type="button">Show numbers</button>
+    <div class="minitbl" id="tb-red"></div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s3-soft);color:var(--s3)">⇄</span><h2>The two redemptions, lot by lot</h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="twoup" id="redCols"></div>
+      <p class="hint" id="redNote"></p>
+    </div>
+  </div>
+
+  <div class="chartcard">
+    <h3>What using the exemption every year is worth</h3>
+    <p class="why">Two people, same holding, same growth. One books ₹1.25 L of gain each March and buys straight back; the other never does. This is the difference in what they owe when they finally sell — plotted on its own, because both tax bills run to tens of lakh and the gap disappears next to them. Indicative: it assumes the exemption and the rate stay put.</p>
+    <div class="legend" id="lg-proj"></div>
+    <div class="chartwrap"><svg class="plot" id="c-proj"></svg><div class="tip" id="t-proj"></div></div>
+    <button class="tblbtn" data-tbl="tb-proj" type="button">Show numbers</button>
+    <div class="minitbl" id="tb-proj"></div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:rgba(208,59,59,.12);color:var(--crit)">↺</span><h2>Losses carried forward<span class="sub"> · and when they expire</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="flow" id="ledger"></div>
+      <p class="hint">A short-term loss can be set off against any capital gain. A long-term loss only against a long-term gain. Neither can touch salary or interest income.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ ACTIONS ============================ -->
+<section class="tabpage" id="pg-actions">
+  <div class="note" id="actIntro"></div>
+  <div id="actList"></div>
+  <a class="xlink" href="./index.html" style="margin-bottom:12px">
+    <span class="ic" style="background:var(--s1)"><svg viewBox="0 0 64 64"><path d="M12 48 L26 30 L38 38 L52 14" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <span class="tx"><span class="a">Back to the projection</span><span class="b" id="backNote">FIRE Lab taxes withdrawals with a single gain fraction. This page works out what yours actually is.</span></span>
+    <span class="go">›</span>
+  </a>
+</section>
+</main>
+
+<nav class="tabbar" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="holdings"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Holdings</button>
+  <button role="tab" aria-selected="false" data-tab="analysis"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-5 3 3 5-7"/></svg>Analysis</button>
+  <button role="tab" aria-selected="false" data-tab="actions"><svg viewBox="0 0 24 24"><path d="M4 7h10M4 12h16M4 17h7"/><path d="M17 6l2 2 3-3.5"/></svg>Actions</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<!-- ==========================================================================
+     Harvest — client-side lot-level capital gains. No network. No dependencies.
+     Shared kit: lib/kit.css, lib/kit.js, lib/chart.js
+     ========================================================================== -->
+<script>
+/* ============================================================
+   Harvest — capital gains engine (pure, no DOM)
+
+   FIRE Lab's withdrawal maths uses one gain fraction for the whole corpus.
+   That is the right simplification for a thirty-year projection and the wrong
+   one for this March. Tax is assessed lot by lot: each purchase has its own
+   date, its own cost, its own holding period, and its own rate.
+
+     classify()    one lot -> holding period, head of income, rate, gain
+     positions()   all lots -> per-lot rows and the four gain buckets
+     setOff()      buckets + losses -> set-off order, exemption, tax
+     harvest()     how much to sell and rebuy to use the exemption
+     redemption()  hit a cash target, FIFO vs cheapest-first
+     project()     harvesting every year vs never, over N years
+   ============================================================ */
+(function (root) {
+  'use strict';
+
+  /* ---- the rulebook, in one place ---------------------------------------
+     As it stands for transfers on or after 23 July 2024. Rates are bare;
+     cess is applied on top by setOff so it can be switched off.
+  ------------------------------------------------------------------------ */
+  var R = {
+    equityLtMonths: 12,          /* listed equity and equity-oriented funds */
+    otherLtMonths: 24,           /* everything else, 36 before 23 Jul 2024  */
+    ltcgRate: 0.125,             /* s112A and s112, no indexation           */
+    stcgEquityRate: 0.20,        /* s111A                                   */
+    exemption: 125000,           /* s112A, per person per year, use it or lose it */
+    gfCutoff: new Date(2018, 0, 31),   /* acquired on or before this date   */
+    specifiedFrom: new Date(2023, 3, 1) /* s50AA specified mutual funds     */
+  };
+
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  function toDate(v) {
+    if (v instanceof Date) return v;
+    var p = String(v || '').split('-');
+    var y = +p[0];
+    if (!(y > 1900)) return new Date(1970, 0, 1);
+    return new Date(y, (+p[1] || 1) - 1, +p[2] || 1);
+  }
+  function fmtDate(d) { return d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear(); }
+  function addMonths(d, n) {
+    var t = new Date(d.getFullYear(), d.getMonth() + n, 1);
+    var last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+    t.setDate(Math.min(d.getDate(), last));
+    return t;
+  }
+  function daysBetween(a, b) { return Math.round((b.getTime() - a.getTime()) / 86400000); }
+
+  /* Indian financial year, named by the April it opens in. */
+  function fyOf(d) { return d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1; }
+  function fyStart(y) { return new Date(y, 3, 1); }
+  function fyEnd(y) { return new Date(y + 1, 2, 31); }
+  function fyLabel(y) { return 'FY ' + y + '–' + String(y + 1).slice(2); }
+  /* A loss of FY f is assessed in AY f+1 and may be carried eight assessment
+     years beyond it — so FY f+8 is the last year it can be used. */
+  function lossExpiryFy(f) { return f + 8; }
+
+  /* ---- one lot ----------------------------------------------------------
+     Everything the rest of the engine needs about a single purchase.
+  ------------------------------------------------------------------------ */
+  function classify(lot, p) {
+    var buy = toDate(lot.buyDate), asOf = toDate(p.asOf);
+    var units = Math.max(0, +lot.units || 0);
+    var nav = Math.max(0, +lot.nav || 0);
+    var buyPrice = Math.max(0, +lot.buyPrice || 0);
+    var cls = lot.cls === 'debt' ? 'debt' : lot.cls === 'gold' ? 'gold' : 'equity';
+
+    var value = units * nav, cost = units * buyPrice;
+    var months = cls === 'equity' ? R.equityLtMonths : (p.otherLtMonths || R.otherLtMonths);
+    var matureOn = addMonths(buy, months);
+
+    /* Debt-fund units bought on or after 1 April 2023 are "specified mutual
+       funds": the gain is short-term at slab rates however long they are held.
+       No holding period gets you out of it. */
+    var forcedSlab = cls === 'debt' && buy.getTime() >= R.specifiedFrom.getTime();
+    var longTerm = !forcedSlab && asOf.getTime() > matureOn.getTime();
+
+    /* Grandfathering, s55(2)(ac): for equity acquired before 1 February 2018
+       the cost becomes max(what you paid, min(price on 31 Jan 2018, sale price)).
+       The sale-price cap is what stops it turning a real loss into a bigger one. */
+    var taxCost = cost, gfUnit = buyPrice, gfApplied = false;
+    var gfEligible = cls === 'equity' && buy.getTime() <= R.gfCutoff.getTime();
+    if (gfEligible && p.grandfather && longTerm && nav > 0) {
+      var fmv = Math.max(0, +lot.fmv || 0);
+      if (fmv > 0) {
+        gfUnit = Math.max(buyPrice, Math.min(fmv, nav));
+        gfApplied = Math.abs(gfUnit - buyPrice) > 1e-9;
+        taxCost = units * gfUnit;
+      }
+    }
+
+    var gain = value - taxCost;
+    var bucket = longTerm
+      ? (cls === 'equity' ? 'ltcg112A' : 'ltcg112')
+      : (cls === 'equity' ? 'stcg111A' : 'stcgSlab');
+    var rate = bucket === 'stcg111A' ? R.stcgEquityRate
+             : bucket === 'stcgSlab' ? Math.max(0, p.slabRate || 0)
+             : R.ltcgRate;
+
+    return {
+      name: lot.name || 'Lot', cls: cls, buyDate: buy, asOf: asOf,
+      units: units, nav: nav, buyPrice: buyPrice,
+      value: value, cost: cost, taxCost: taxCost,
+      gain: gain, gainFrac: value > 0 ? gain / value : 0,
+      longTerm: longTerm, forcedSlab: forcedSlab, ltMonths: months,
+      matureOn: matureOn, daysToLong: longTerm ? 0 : daysBetween(asOf, matureOn) + 1,
+      bucket: bucket, rate: rate,
+      taxPerRupee: value > 0 ? (gain / value) * rate : 0,
+      gfEligible: gfEligible, gfApplied: gfApplied, gfUnit: gfUnit
+    };
+  }
+
+  function emptyBuckets() {
+    return { ltcg112A: 0, stcg111A: 0, ltcg112: 0, stcgSlab: 0, stcl: 0, ltcl: 0 };
+  }
+  function addBuckets(a, b) {
+    var o = emptyBuckets();
+    Object.keys(o).forEach(function (k) { o[k] = (a[k] || 0) + (b[k] || 0); });
+    return o;
+  }
+  /* A lot at a loss lands in the loss pool for its holding period, not in the
+     bucket its gain would have gone to — the head of income is the same, but
+     losses set off by term, not by rate. */
+  function pour(g, row, gain) {
+    if (gain >= 0) g[row.bucket] += gain;
+    else if (row.longTerm) g.ltcl += -gain;
+    else g.stcl += -gain;
+  }
+
+  function positions(lots, p) {
+    var rows = (lots || []).map(function (l, i) { var r = classify(l, p); r.i = i; return r; });
+    var g = emptyBuckets();
+    var t = { value: 0, cost: 0, taxCost: 0, gain: 0, ltGain: 0, stGain: 0, loss: 0,
+              equityValue: 0, equityTaxCost: 0 };
+    rows.forEach(function (r) {
+      t.value += r.value; t.cost += r.cost; t.taxCost += r.taxCost; t.gain += r.gain;
+      if (r.gain >= 0) { if (r.longTerm) t.ltGain += r.gain; else t.stGain += r.gain; }
+      else t.loss += -r.gain;
+      if (r.cls === 'equity') { t.equityValue += r.value; t.equityTaxCost += r.taxCost; }
+      pour(g, r, r.gain);
+    });
+    t.gainFrac = t.value > 0 ? t.gain / t.value : 0;
+    return { rows: rows, buckets: g, totals: t };
+  }
+
+  /* ---- set-off ----------------------------------------------------------
+     s70/s71: a short-term loss goes against any capital gain, a long-term loss
+     only against a long-term gain. Current-year losses first, then brought
+     forward. Within that, spend each loss against the dearest gain it is
+     allowed to touch, and never against the slice of equity long-term gain the
+     ₹1.25 L exemption is already going to wipe out — a rupee of loss burnt
+     there saves nothing.
+  ------------------------------------------------------------------------ */
+  function setOff(gross, p) {
+    var ex = p.exemption != null ? p.exemption : R.exemption;
+    var slab = Math.max(0, p.slabRate || 0), lt = R.ltcgRate, st = R.stcgEquityRate;
+    var b = {
+      ltcg112A: Math.max(0, gross.ltcg112A || 0), stcg111A: Math.max(0, gross.stcg111A || 0),
+      ltcg112: Math.max(0, gross.ltcg112 || 0), stcgSlab: Math.max(0, gross.stcgSlab || 0)
+    };
+    var trace = [];
+
+    function targets(longOnly) {
+      var list = [];
+      if (!longOnly) {
+        list.push({ k: 'stcgSlab', rate: slab, label: 'slab-rate short-term gains' });
+        list.push({ k: 'stcg111A', rate: st, label: 'equity short-term gains' });
+      }
+      list.push({ k: 'ltcg112', rate: lt, label: 'other long-term gains' });
+      list.push({ k: 'ltcg112A', rate: lt, label: 'equity long-term gains above the exemption', floor: ex });
+      list.sort(function (x, y) { return y.rate - x.rate; });
+      return list;
+    }
+
+    function spend(pool, longOnly, from) {
+      if (!(pool > 0)) return 0;
+      targets(longOnly).forEach(function (t) {
+        if (pool <= 0.5) return;
+        var avail = b[t.k] - (t.floor || 0);
+        if (avail <= 0.5) return;
+        var use = Math.min(pool, avail);
+        b[t.k] -= use; pool -= use;
+        trace.push({ from: from, to: t.label, amount: use, saved: use * t.rate });
+      });
+      return pool;
+    }
+
+    var leftStcl = spend(Math.max(0, gross.stcl || 0), false, 'Short-term loss, this year');
+    var leftLtcl = spend(Math.max(0, gross.ltcl || 0), true, 'Long-term loss, this year');
+    var leftCfStcl = spend(Math.max(0, p.cfStcl || 0), false, 'Short-term loss brought forward');
+    var leftCfLtcl = spend(Math.max(0, p.cfLtcl || 0), true, 'Long-term loss brought forward');
+
+    var taxable112A = Math.max(0, b.ltcg112A - ex);
+    var lines = [
+      { k: 'stcgSlab', label: 'Short-term, slab rate', gross: gross.stcgSlab || 0, after: b.stcgSlab, taxable: b.stcgSlab, rate: slab },
+      { k: 'stcg111A', label: 'Short-term equity, s111A', gross: gross.stcg111A || 0, after: b.stcg111A, taxable: b.stcg111A, rate: st },
+      { k: 'ltcg112A', label: 'Long-term equity, s112A', gross: gross.ltcg112A || 0, after: b.ltcg112A, taxable: taxable112A, rate: lt },
+      { k: 'ltcg112', label: 'Long-term other, s112', gross: gross.ltcg112 || 0, after: b.ltcg112, taxable: b.ltcg112, rate: lt }
+    ];
+    var base = 0;
+    lines.forEach(function (l) { l.tax = l.taxable * l.rate; base += l.tax; });
+    var cess = base * Math.max(0, p.cess || 0);
+
+    return {
+      after: b, lines: lines, trace: trace,
+      exemptionUsed: Math.min(ex, b.ltcg112A),
+      exemptionLeft: Math.max(0, ex - b.ltcg112A),
+      exemption: ex,
+      base: base, cess: cess, total: base + cess,
+      cfOutStcl: leftStcl + leftCfStcl, cfOutLtcl: leftLtcl + leftCfLtcl,
+      usedCfStcl: Math.max(0, p.cfStcl || 0) - leftCfStcl,
+      usedCfLtcl: Math.max(0, p.cfLtcl || 0) - leftCfLtcl
+    };
+  }
+
+  /* ---- exemption harvesting ---------------------------------------------
+     The ₹1.25 L is annual and does not roll over. Selling exactly enough
+     long-term equity to fill it and buying straight back books the gain at
+     zero tax and lifts the cost base by the same amount. India has no wash-sale
+     rule, so the rebuy is clean.
+
+     Lots are taken highest gain-fraction first: that fills the exemption while
+     moving the least money, which keeps costs and time out of the market down.
+  ------------------------------------------------------------------------ */
+  function harvest(rows, room, p) {
+    var plan = [], left = Math.max(0, room), proceeds = 0;
+    rows.filter(function (r) { return r.bucket === 'ltcg112A' && r.gain > 0 && r.units > 0; })
+      .sort(function (a, b) { return b.gainFrac - a.gainFrac; })
+      .forEach(function (r) {
+        if (left <= 1) return;
+        var perUnit = r.gain / r.units;
+        if (!(perUnit > 0)) return;
+        var units = Math.min(r.units, left / perUnit);
+        var gain = units * perUnit, amt = units * r.nav;
+        plan.push({ i: r.i, name: r.name, units: units, proceeds: amt, gain: gain,
+                    whole: units >= r.units - 1e-9 });
+        proceeds += amt; left -= gain;
+      });
+    var used = Math.max(0, room) - left;
+    return {
+      room: Math.max(0, room), used: used, unused: left, plan: plan, proceeds: proceeds,
+      taxRemoved: used * R.ltcgRate * (1 + Math.max(0, p.cess || 0)),
+      friction: proceeds * Math.max(0, p.frictionPct || 0)
+    };
+  }
+
+  /* ---- redemption -------------------------------------------------------
+     Hit a cash-in-hand target. Tax is not separable lot by lot — the exemption
+     and the set-off are annual — so the gross is found by bisection on the
+     whole-year computation, once per ordering.
+  ------------------------------------------------------------------------ */
+  function order(rows, mode) {
+    var list = rows.filter(function (r) { return r.units > 0 && r.value > 0; }).slice();
+    if (mode === 'fifo') list.sort(function (a, b) { return a.buyDate - b.buyDate; });
+    else list.sort(function (a, b) { return a.taxPerRupee - b.taxPerRupee; });
+    return list;
+  }
+
+  function sellFor(list, gross) {
+    var left = gross, sold = [], g = emptyBuckets();
+    for (var i = 0; i < list.length && left > 0.5; i++) {
+      var r = list[i];
+      var take = Math.min(r.value, left);
+      var frac = r.value > 0 ? take / r.value : 0;
+      var gain = r.gain * frac;
+      pour(g, r, gain);
+      sold.push({ i: r.i, name: r.name, units: r.units * frac, proceeds: take, gain: gain,
+                  bucket: r.bucket, longTerm: r.longTerm, whole: frac >= 1 - 1e-9 });
+      left -= take;
+    }
+    return { sold: sold, buckets: g, gross: gross - left, shortfall: left };
+  }
+
+  function evaluate(list, gross, p) {
+    var s = sellFor(list, gross);
+    var full = setOff(addBuckets(p.realised || emptyBuckets(), s.buckets), p);
+    var incremental = full.total - p.baseTax;
+    return { gross: s.gross, sold: s.sold, buckets: s.buckets, shortfall: s.shortfall,
+             tax: full.total, incremental: incremental, net: s.gross - incremental, calc: full };
+  }
+
+  function planFor(rows, mode, target, p) {
+    var list = order(rows, mode);
+    var cap = list.reduce(function (a, r) { return a + r.value; }, 0);
+    if (!(cap > 0)) return null;
+    var full = evaluate(list, cap, p);
+    if (full.net <= target) { full.mode = mode; full.target = target; full.short = true; return full; }
+    var lo = 0, hi = cap;
+    for (var k = 0; k < 48; k++) {
+      var mid = (lo + hi) / 2;
+      if (evaluate(list, mid, p).net < target) lo = mid; else hi = mid;
+    }
+    var res = evaluate(list, hi, p);
+    res.mode = mode; res.target = target; res.short = false;
+    return res;
+  }
+
+  function redemption(rows, target, p) {
+    var q = {};
+    for (var k in p) q[k] = p[k];
+    q.realised = p.realised || emptyBuckets();
+    q.baseTax = setOff(q.realised, q).total;
+    if (!(target > 0)) return null;
+    var fifo = planFor(rows, 'fifo', target, q);
+    var best = planFor(rows, 'lowgain', target, q);
+    if (!fifo || !best) return null;
+    return { fifo: fifo, best: best, saving: fifo.incremental - best.incremental, baseTax: q.baseTax };
+  }
+
+  /* Tax under both orderings across a sweep of targets — the shape matters
+     more than any single number, because the gap opens and closes. */
+  function redemptionCurve(rows, maxTarget, p, n) {
+    var q = {};
+    for (var k in p) q[k] = p[k];
+    q.realised = p.realised || emptyBuckets();
+    q.baseTax = setOff(q.realised, q).total;
+    var out = [];
+    n = n || 12;
+    for (var i = 1; i <= n; i++) {
+      var t = maxTarget * i / n;
+      var f = planFor(rows, 'fifo', t, q), b = planFor(rows, 'lowgain', t, q);
+      out.push({ target: t, fifo: f ? f.incremental : 0, best: b ? b.incremental : 0,
+                 short: !!(f && f.short) });
+    }
+    return out;
+  }
+
+  /* ---- the long game ----------------------------------------------------
+     Same portfolio, same growth, two habits. The harvester books whatever the
+     exemption allows each March and steps the cost base up by it; the other
+     one does nothing. Each year both are valued as if they liquidated.
+  ------------------------------------------------------------------------ */
+  function project(p) {
+    var ex = p.exemption != null ? p.exemption : R.exemption;
+    var rate = R.ltcgRate * (1 + Math.max(0, p.cess || 0));
+    var v = Math.max(0, p.value), bn = Math.max(0, p.basis), bh = Math.max(0, p.basis);
+    var rows = [], cumHarvested = 0;
+    for (var t = 0; t <= p.years; t++) {
+      var taxN = Math.max(0, v - bn - ex) * rate;
+      var taxH = Math.max(0, v - bh - ex) * rate;
+      rows.push({ t: t, value: v, taxNever: taxN, taxEvery: taxH, saved: taxN - taxH,
+                  harvestedSoFar: cumHarvested });
+      /* No harvest after the last valuation — otherwise the basis step-up
+         would count a March that the final row has not lived through. */
+      if (t < p.years) {
+        var h = Math.min(ex, Math.max(0, v - bh));
+        bh += h; cumHarvested += h;
+        v *= (1 + p.growth);
+      }
+    }
+    return { rows: rows, last: rows[rows.length - 1], basisStepUp: bh - p.basis };
+  }
+
+  root.HARVEST = {
+    R: R, classify: classify, positions: positions, setOff: setOff, harvest: harvest,
+    redemption: redemption, redemptionCurve: redemptionCurve, project: project,
+    order: order, sellFor: sellFor, planFor: planFor,
+    emptyBuckets: emptyBuckets, addBuckets: addBuckets,
+    toDate: toDate, fmtDate: fmtDate, addMonths: addMonths, daysBetween: daysBetween,
+    fyOf: fyOf, fyStart: fyStart, fyEnd: fyEnd, fyLabel: fyLabel, lossExpiryFy: lossExpiryFy
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script>
+(function () {
+'use strict';
+var Kit = window.Kit, Viz = window.Viz, H = window.HARVEST;
+var Store = Kit.Store, KEY = 'firelab.harvest.v1';
+var drawChart = Viz.drawChart, legend = Viz.legend;
+var fmtShort = Kit.fmtShort, fmtFull = Kit.fmtFull, pct = Kit.pct, words = Kit.words, css = Kit.css, toast = Kit.toast;
+var $ = Kit.$, $$ = Kit.$$;
+
+var LAST = null;
+var CLS = { equity: 'Equity MF / stock', debt: 'Debt MF', gold: 'Gold / other' };
+
+/* ---------------- defaults ----------------------------------------------
+   Dates are set relative to today so the example always shows both sides of
+   the twelve-month line. The 2016 lot is fixed — grandfathering only means
+   anything for something actually bought before February 2018.
+------------------------------------------------------------------------- */
+function monthsAgo(n) {
+  var d = H.addMonths(new Date(), -n);
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+}
+function defaultLots() {
+  return [
+    { name: 'Nifty 50 index fund', cls: 'equity', buyDate: '2016-06-15', units: 7000, buyPrice: 62, nav: 205, fmv: 78 },
+    { name: 'Flexi cap fund', cls: 'equity', buyDate: monthsAgo(60), units: 15000, buyPrice: 48, nav: 96, fmv: 0 },
+    { name: 'Small cap fund', cls: 'equity', buyDate: monthsAgo(8), units: 5000, buyPrice: 118, nav: 104, fmv: 0 },
+    { name: 'Short duration debt fund', cls: 'debt', buyDate: monthsAgo(30), units: 20000, buyPrice: 24.5, nav: 29.8, fmv: 0 },
+    { name: 'Gold ETF', cls: 'gold', buyDate: monthsAgo(26), units: 3000, buyPrice: 62, nav: 91, fmv: 0 }
+  ];
+}
+var state = { lots: [] };
+
+/* ---------------- dynamic lot list ---------------- */
+function lotFieldHtml(k, label, type, extra) {
+  return '<label class="f"><span class="lb">' + label + '</span>' + extra + '</label>';
+}
+function buildLots() {
+  var host = $('#lotList'), arr = state.lots;
+  host.innerHTML = '';
+  arr.forEach(function (item, idx) {
+    var d = document.createElement('div');
+    d.className = 'lot';
+    d.innerHTML =
+      '<div class="lh">' +
+        '<input class="inp nm" type="text" data-k="name" placeholder="What is it">' +
+        '<button class="del" type="button" title="Remove">×</button>' +
+      '</div>' +
+      '<div class="lg">' +
+        lotFieldHtml('cls', 'Asset class', 'select',
+          '<select class="inp" data-k="cls">' +
+            '<option value="equity">Equity</option>' +
+            '<option value="debt">Debt fund</option>' +
+            '<option value="gold">Gold, other</option>' +
+          '</select>') +
+        lotFieldHtml('buyDate', 'Bought on', 'date', '<input class="inp" type="date" data-k="buyDate">') +
+        lotFieldHtml('units', 'Units', 'number', '<input class="inp" type="number" inputmode="decimal" data-k="units" min="0" step="1">') +
+        lotFieldHtml('buyPrice', 'Bought at', 'number', '<span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" data-k="buyPrice" min="0" step="0.01"></span>') +
+        lotFieldHtml('nav', 'Worth today', 'number', '<span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" data-k="nav" min="0" step="0.01"></span>') +
+        '<label class="f fmv"><span class="lb">Price on 31 Jan 2018</span><span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" data-k="fmv" min="0" step="0.01"></span></label>' +
+      '</div>' +
+      '<p class="lstat"></p>';
+
+    $$('[data-k]', d).forEach(function (inp) {
+      var k = inp.dataset.k;
+      inp.value = item[k] != null ? item[k] : '';
+      var ev = inp.tagName === 'SELECT' ? 'change' : 'input';
+      inp.addEventListener(ev, function () {
+        item[k] = (k === 'name' || k === 'cls' || k === 'buyDate') ? inp.value : (+inp.value || 0);
+        recompute();
+      });
+    });
+    d.querySelector('.del').addEventListener('click', function () {
+      arr.splice(idx, 1); buildLots(); recompute();
+    });
+    host.appendChild(d);
+  });
+  if (!arr.length) host.innerHTML = '<p class="hint" style="margin:0">No lots yet. Add the biggest holding first.</p>';
+}
+
+/* The per-lot status line and the 31-Jan-2018 field are refreshed in place so
+   that typing into a lot never rebuilds the list under the cursor. */
+function renderLotStats(pos, p) {
+  var nodes = $$('#lotList .lot');
+  pos.rows.forEach(function (r, i) {
+    var node = nodes[i]; if (!node) return;
+    node.classList.remove('lt', 'st', 'loss');
+    node.classList.add(r.gain < 0 ? 'loss' : r.longTerm ? 'lt' : 'st');
+    var fmv = node.querySelector('.fmv');
+    if (fmv) fmv.style.display = (r.gfEligible && p.grandfather) ? '' : 'none';
+
+    var tag = r.gain < 0 ? ['Loss', '--crit'] : r.longTerm ? ['Long term', '--s3'] : ['Short term', '--s2'];
+    var bits = [];
+    bits.push('<span class="tagm" style="background:var(' + tag[1] + ')">' + tag[0] + '</span>');
+    bits.push('Worth <b>' + fmtShort(r.value) + '</b> against a cost of ' + fmtShort(r.taxCost) + ' — ' +
+      (r.gain >= 0 ? 'gain of <b>' + fmtShort(r.gain) + '</b>' : 'loss of <b>' + fmtShort(-r.gain) + '</b>') + '.');
+    if (r.forcedSlab) {
+      bits.push('Bought after 1 Apr 2023, so this is slab-rated at ' + pct(p.slabRate, 0) + ' however long you hold it.');
+    } else if (r.longTerm) {
+      bits.push('Long term since ' + H.fmtDate(r.matureOn) + '.');
+    } else {
+      bits.push('Turns long term on <b>' + H.fmtDate(r.matureOn) + '</b> — ' + r.daysToLong + ' days.');
+    }
+    if (r.gfApplied) {
+      bits.push('Grandfathering lifted that cost from the <b>' + fmtShort(r.cost) + '</b> you actually paid.');
+    } else if (r.gfEligible && p.grandfather && r.longTerm) {
+      bits.push('Pre-2018, but the 31 January 2018 price does not beat what you paid.');
+    }
+    node.querySelector('.lstat').innerHTML = bits.join(' ');
+  });
+}
+
+/* ---------------- read UI ---------------- */
+function readUI() {
+  var s = { seg: {}, chk: {} };
+  $$('.inp[id]').forEach(function (e) { s[e.id] = +e.value || 0; });
+  $$('[data-seg]').forEach(function (g) {
+    var on = $('[aria-pressed="true"]', g);
+    s.seg[g.id] = on ? on.dataset.v : g.querySelector('button').dataset.v;
+  });
+  $$('.sw input[type=checkbox]').forEach(function (c) { s.chk[c.id] = c.checked; });
+  s.lots = state.lots;
+  return s;
+}
+
+function toParams(s) {
+  var fy = s.hFy || H.fyOf(new Date());
+  /* Sale date: today if we are inside the chosen year, otherwise that year's
+     close. Holding periods are measured to the day you actually sell. */
+  var now = new Date(), asOf = now;
+  if (now < H.fyStart(fy)) asOf = H.fyStart(fy);
+  else if (now > H.fyEnd(fy)) asOf = H.fyEnd(fy);
+  return {
+    fy: fy, asOf: asOf, fyEnd: H.fyEnd(fy),
+    slabRate: s.hSlab / 100,
+    otherLtMonths: +s.seg.hPeriod || 24,
+    grandfather: !!s.chk.hGrandfather,
+    cess: s.chk.hCess ? 0.04 : 0,
+    frictionPct: s.hFriction / 100,
+    realised: {
+      ltcg112A: s.hRealLt112A, stcg111A: s.hRealSt111A,
+      ltcg112: s.hRealLt112, stcgSlab: s.hRealStSlab, stcl: 0, ltcl: 0
+    },
+    cfStcl: s.hCfStcl, cfLtcl: s.hCfLtcl,
+    cfStclFy: s.hCfStclFy, cfLtclFy: s.hCfLtclFy,
+    target: s.hTarget, years: Math.max(2, s.hYears), growth: s.hGrowth / 100
+  };
+}
+
+/* ---------------- persistence ---------------- */
+function save() {
+  var d = { v: 1, fields: {}, seg: {}, chk: {}, lots: state.lots };
+  $$('.inp[id]').forEach(function (e) { d.fields[e.id] = e.value; });
+  $$('[data-seg]').forEach(function (g) { var on = $('[aria-pressed="true"]', g); d.seg[g.id] = on ? on.dataset.v : null; });
+  $$('.sw input[type=checkbox]').forEach(function (c) { d.chk[c.id] = c.checked; });
+  Store.set(KEY, JSON.stringify(d));
+}
+function load() {
+  state.lots = defaultLots();
+  var raw = Store.get(KEY);
+  if (!raw) return false;
+  try {
+    var d = JSON.parse(raw);
+    Object.keys(d.fields || {}).forEach(function (k) { var e = $('#' + k); if (e) e.value = d.fields[k]; });
+    Object.keys(d.seg || {}).forEach(function (k) {
+      var g = $('#' + k); if (!g || !d.seg[k]) return;
+      $$('button', g).forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === d.seg[k]); });
+    });
+    Object.keys(d.chk || {}).forEach(function (k) { var e = $('#' + k); if (e) e.checked = !!d.chk[k]; });
+    if (d.lots && d.lots.length != null) state.lots = d.lots;
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ---------------- year selects ---------------- */
+function fillYears() {
+  var cur = H.fyOf(new Date());
+  var sel = $('#hFy'), html = '';
+  for (var y = cur + 1; y >= cur - 3; y--) html += '<option value="' + y + '"' + (y === cur ? ' selected' : '') + '>' + H.fyLabel(y) + '</option>';
+  sel.innerHTML = html;
+  ['#hCfStclFy', '#hCfLtclFy'].forEach(function (id) {
+    var s2 = $(id), h2 = '';
+    for (var y2 = cur - 1; y2 >= cur - 8; y2--) h2 += '<option value="' + y2 + '"' + (y2 === cur - 1 ? ' selected' : '') + '>' + H.fyLabel(y2) + '</option>';
+    s2.innerHTML = h2;
+  });
+}
+
+/* ---------------- handoff with the rest of the suite ---------------- */
+function renderFromSuite() {
+  var p = Kit.profile.get(), host = $('#fromSuite');
+  if (!p || (p.returnAccum == null && p.annualExpenses == null)) { host.hidden = true; return; }
+  host.hidden = false;
+  var chips = [];
+  if (p.returnAccum) chips.push(['Portfolio return', p.returnAccum + '%']);
+  if (p.annualExpenses) chips.push(['Annual spend', fmtShort(p.annualExpenses)]);
+  if (p.corpusNow) chips.push(['Corpus today', fmtShort(p.corpusNow)]);
+  if (p.currentAge && p.fiAge) chips.push(['Years to FI', p.fiAge - p.currentAge]);
+  $('#fromSuiteChips').innerHTML = chips.map(function (c) {
+    return '<span class="chip"><span class="k">' + c[0] + '</span><span class="v">' + c[1] + '</span></span>';
+  }).join('');
+}
+function pullFromSuite(silent) {
+  var p = Kit.profile.get();
+  if (!p) return false;
+  function set(id, v) { var e = $('#' + id); if (e && v != null && isFinite(v) && v > 0) e.value = v; }
+  set('hGrowth', p.returnAccum);
+  /* A year of spending is exactly the redemption you would actually make. */
+  set('hTarget', p.annualExpenses);
+  if (p.currentAge && p.fiAge && p.fiAge > p.currentAge) set('hYears', p.fiAge - p.currentAge);
+  if (!silent) toast('Pulled from your plan');
+  return true;
+}
+function publish(r) {
+  Kit.profile.patch('harvest', {
+    portfolioGainPct: Math.round(r.pos.totals.gainFrac * 1000) / 10,
+    unrealisedGain: Math.round(r.pos.totals.gain),
+    taxIfLiquidatedToday: Math.round(r.liq.total),
+    harvestSavingPerYear: Math.round(r.hv.taxRemoved)
+  });
+}
+
+/* ---------------- hints on the input page ---------------- */
+function hints(s, p, r) {
+  var left = H.daysBetween(new Date(), p.fyEnd);
+  $('#hFyWords').innerHTML = left >= 0
+    ? 'Closes ' + H.fmtDate(p.fyEnd) + ' — <b>' + left + ' days</b> from today.'
+    : 'That year closed on ' + H.fmtDate(p.fyEnd) + '. Nothing here can still be done for it.';
+  $('#hTargetWords').innerHTML = r.red
+    ? 'To hand you ' + fmtShort(p.target) + ' you would redeem about <b>' + fmtShort(r.red.best.gross) +
+      '</b> — the rest goes in tax.'
+    : 'Set a figure and the page will work out which lots to sell.';
+}
+
+/* ---------------- analysis ---------------- */
+function renderAnalysis(s, p, r) {
+  var C1 = css('--s1'), C2 = css('--s2'), C3 = css('--s3'), CRIT = css('--crit'), WARN = css('--warn'), INK3 = css('--ink-3');
+  var pos = r.pos, hv = r.hv, red = r.red, pj = r.pj, liq = r.liq;
+  var daysLeft = H.daysBetween(new Date(), p.fyEnd);
+  var deadline = '31 March ' + (p.fy + 1);
+
+  /* ---- hero: the one instruction with a date on it ---- */
+  var hero = $('#hero');
+  if (hv.used > 500 && hv.plan.length && daysLeft >= 0) {
+    var first = hv.plan[0];
+    hero.className = 'hero ok';
+    hero.innerHTML =
+      '<div class="kicker">Before ' + deadline + ' · ' + daysLeft + ' days left</div>' +
+      '<div class="fig">' + fmtFull(hv.proceeds) + '</div>' +
+      '<div class="cap">Sell that much — ' +
+        (hv.plan.length === 1
+          ? '<b>' + first.name + '</b>'
+          : 'starting with <b>' + first.name + '</b>, across ' + hv.plan.length + ' lots') +
+        ' — and buy it straight back the same day. It books <b>' + fmtShort(hv.used) +
+        '</b> of long-term gain, which this year\'s exemption makes tax-free, and lifts your cost base by the same amount. ' +
+        'That permanently removes <b>' + fmtShort(hv.taxRemoved) + '</b> of tax you would otherwise pay later' +
+        (hv.friction >= 1 ? ', for about ' + fmtShort(hv.friction) + ' in costs.' : ', and costs nothing.') +
+      '</div>';
+  } else if (daysLeft < 0) {
+    hero.className = 'hero miss';
+    hero.innerHTML =
+      '<div class="kicker">' + H.fyLabel(p.fy) + ' is closed</div>' +
+      '<div class="fig">Too late</div>' +
+      '<div class="cap">That year ended on ' + deadline + '. Its ₹1.25 L exemption is gone — it does not carry over. Switch the year at the top of the Holdings tab to plan the one you are in.</div>';
+  } else if (hv.room <= 500) {
+    hero.className = 'hero';
+    hero.innerHTML =
+      '<div class="kicker">Before ' + deadline + ' · ' + daysLeft + ' days left</div>' +
+      '<div class="fig">Exemption used</div>' +
+      '<div class="cap">You have already booked <b>' + fmtShort(p.realised.ltcg112A) + '</b> of long-term equity gain this year, ' +
+        'so there is nothing left of the ₹1.25 L to harvest. Anything more you realise is taxed at 12.5%.</div>';
+  } else {
+    hero.className = 'hero miss';
+    hero.innerHTML =
+      '<div class="kicker">Before ' + deadline + ' · ' + daysLeft + ' days left</div>' +
+      '<div class="fig">' + fmtShort(hv.room) + '</div>' +
+      '<div class="cap">That much exemption is going unused, because nothing you hold is both equity and past twelve months with a gain on it. ' +
+        (r.nextMature
+          ? '<b>' + r.nextMature.name + '</b> turns long term on ' + H.fmtDate(r.nextMature.matureOn) + '.'
+          : 'Add the lots you hold on the Holdings tab.') + '</div>';
+  }
+
+  /* ---- tiles ---- */
+  var tiles = [
+    { t: 'Unrealised gain', v: fmtShort(pos.totals.gain),
+      d: fmtShort(pos.totals.ltGain) + ' long term, ' + fmtShort(pos.totals.stGain) + ' short' },
+    { t: 'Exemption left this year', v: fmtShort(hv.room),
+      d: daysLeft >= 0 ? daysLeft + ' days to use it' : 'the year has closed' },
+    { t: 'Tax if you sold everything today', v: fmtShort(liq.total),
+      d: pos.totals.value > 0 ? pct(liq.total / pos.totals.value, 2) + ' of what it is worth' : '—' },
+    { t: 'Saved by picking lots', v: red ? fmtShort(Math.max(0, red.saving)) : '—',
+      d: red ? 'on a ' + fmtShort(p.target) + ' withdrawal' : 'set a withdrawal target' }
+  ];
+  $('#tiles').innerHTML = tiles.map(function (x) {
+    return '<div class="tile"><div class="t">' + x.t + '</div><div class="v">' + x.v + '</div><div class="d">' + x.d + '</div></div>';
+  }).join('');
+
+  /* ---- chart: gain by lot, long vs short ---- */
+  var cr = pos.rows.slice().sort(function (a, b) {
+    var ka = a.longTerm ? -1e13 + a.buyDate.getTime() : a.matureOn.getTime();
+    var kb = b.longTerm ? -1e13 + b.buyDate.getTime() : b.matureOn.getTime();
+    return ka - kb;
+  });
+  /* A zero point on the left so each lot reads as a step up rather than the
+     first one reading as a wall. */
+  var cumLt = [0], cumSt = [0], cumLoss = [0], aL = 0, aS = 0, aX = 0, boundary = -1;
+  cr.forEach(function (x, i) {
+    if (x.gain >= 0) { if (x.longTerm) aL += x.gain; else aS += x.gain; }
+    else aX += -x.gain;
+    cumLt.push(aL); cumSt.push(aS); cumLoss.push(aX);
+    if (x.longTerm) boundary = i;
+  });
+  var crX = [null].concat(cr);
+  var lotSeries = [
+    { name: 'Long-term gain', color: C3, type: 'stack', values: cumLt, opacity: .92 },
+    { name: 'Short-term gain', color: C2, type: 'stack', values: cumSt, opacity: .92 },
+    { name: 'Unrealised loss', color: CRIT, type: 'stack', values: cumLoss, opacity: .55 }
+  ];
+  legend($('#lg-lots'), lotSeries.map(function (x) { return { name: x.name, color: x.color, sq: true }; }));
+  drawChart($('#c-lots'), {
+    x: crX, series: lotSeries, height: 240,
+    xLabel: function (i) { return i === 0 ? '' : 'L' + i; },
+    xTip: function (i) { return i === 0 ? 'nothing sold yet' : crX[i].name; },
+    tip: $('#t-lots'),
+    markers: (boundary >= 0 && boundary < cr.length - 1)
+      ? [{ i: boundary + 1, label: 'past 12 months', color: C3 }] : [],
+    extraTip: function (i) {
+      var x = crX[i]; if (!x) return '';
+      return '<div class="tr" style="border-top:1px solid var(--hair);margin-top:5px;padding-top:5px">' +
+        (x.longTerm ? 'Long term' : 'Short term until ' + H.fmtDate(x.matureOn)) +
+        '<b>' + (x.gain >= 0 ? '+' : '−') + fmtShort(Math.abs(x.gain)) + '</b></div>';
+    }
+  });
+  miniTable('tb-lots', ['Lot', 'Bought', 'Worth', 'Cost for tax', 'Gain', 'Head'], cr.map(function (x, i) {
+    return ['L' + (i + 1) + ' ' + x.name, H.fmtDate(x.buyDate), fmtShort(x.value), fmtShort(x.taxCost),
+      (x.gain >= 0 ? '+' : '−') + fmtShort(Math.abs(x.gain)),
+      x.forcedSlab ? 'slab' : x.longTerm ? (x.cls === 'equity' ? 's112A' : 's112') : (x.cls === 'equity' ? 's111A' : 'slab')];
+  }));
+
+  /* ---- the computation, written out ---- */
+  var rateTxt = function (v) { return pct(v, (v * 100) % 1 === 0 ? 0 : 1); };
+  function calcRow(k, v, working, cls) {
+    return '<div class="calcrow' + (cls ? ' ' + cls : '') + '"><span class="ck">' + k + '</span>' +
+      '<span class="cv">' + v + '</span>' + (working ? '<span class="cw">' + working + '</span>' : '') + '</div>';
+  }
+  var rowsHtml = liq.lines.filter(function (l) { return l.gross > 0.5; }).map(function (l) {
+    var w = fmtShort(l.gross) + ' of gain';
+    var cut = false;
+    if (l.gross - l.after > 1) { w += ', less ' + fmtShort(l.gross - l.after) + ' of losses set off'; cut = true; }
+    if (l.k === 'ltcg112A' && l.after > l.taxable) { w += ', less the ' + fmtShort(l.after - l.taxable) + ' exemption'; cut = true; }
+    w += cut ? ' → ' + fmtShort(l.taxable) + ' at ' + rateTxt(l.rate) : ', taxed at ' + rateTxt(l.rate);
+    return calcRow(l.label, fmtShort(l.tax), w);
+  }).join('');
+  if (!rowsHtml) rowsHtml = calcRow('No gains to tax', fmtShort(0), 'Nothing you hold is showing a gain.', 'mut');
+  $('#calcRows').innerHTML = rowsHtml +
+    (p.cess > 0 ? calcRow('Health &amp; education cess', fmtShort(liq.cess), '4% on top of the tax above', 'mut') : '') +
+    calcRow('Tax if you sold everything today', fmtShort(liq.total), '', 'tot');
+
+  var tr = liq.trace;
+  $('#setoff').innerHTML = tr.length
+    ? tr.map(function (x) {
+        return '<div class="flowrow"><span>' + x.from + '</span><span class="fa">→</span><span>' + x.to +
+          '</span><span class="fv good">' + fmtShort(x.amount) + '</span></div>';
+      }).join('') +
+      '<div class="flowrow"><span><b>Tax saved by the set-off</b></span><span class="fv good">' +
+      fmtShort(tr.reduce(function (a, x) { return a + x.saved * (1 + p.cess); }, 0)) + '</span></div>'
+    : '<p class="hint" style="margin:0">No losses to set off. Every gain above is taxed as it stands.</p>';
+  $('#setoffNote').innerHTML = 'Losses are spent against the dearest gain the rules allow, and never against the slice of equity ' +
+    'long-term gain the exemption was going to wipe out anyway. The ITR utility applies its own order, which can differ — ' +
+    'worth reconciling before you file.';
+
+  /* ---- redemption: FIFO vs picking ---- */
+  $('#redChart').hidden = !red;
+  if (red) {
+    var maxT = Math.max(p.target * 2, pos.totals.value * 0.5);
+    var curve = H.redemptionCurve(pos.rows, maxT, {
+      slabRate: p.slabRate, cess: p.cess, realised: p.realised, cfStcl: p.cfStcl, cfLtcl: p.cfLtcl
+    }, 12);
+    var redSeries = [
+      { name: 'First in, first out', color: C2, type: 'line', values: curve.map(function (x) { return x.fifo; }), endLabel: true },
+      { name: 'Cheapest lots first', color: C3, type: 'line', values: curve.map(function (x) { return x.best; }), endLabel: true }
+    ];
+    legend($('#lg-red'), redSeries);
+    var nearest = 0, bestD = Infinity;
+    curve.forEach(function (x, i) { var dd = Math.abs(x.target - p.target); if (dd < bestD) { bestD = dd; nearest = i; } });
+    /* Compact axis labels — "₹2.00 L" six times over collides at phone width. */
+    var axisAmt = function (v) {
+      return v >= 1e7 ? '₹' + (v / 1e7).toFixed(1) + 'Cr'
+           : v >= 1e5 ? '₹' + (v / 1e5).toFixed(0) + 'L'
+           : v >= 1e3 ? '₹' + Math.round(v / 1e3) + 'K' : '₹' + Math.round(v);
+    };
+    drawChart($('#c-red'), {
+      x: curve, series: redSeries, height: 230,
+      xLabel: function (i) { return axisAmt(curve[i].target); },
+      xTip: function (i) { return 'take out ' + fmtShort(curve[i].target); },
+      tip: $('#t-red'),
+      markers: [{ i: nearest, label: 'your target', color: C1 }],
+      extraTip: function (i) {
+        var g = curve[i].fifo - curve[i].best;
+        return '<div class="tr" style="border-top:1px solid var(--hair);margin-top:5px;padding-top:5px">Picking saves<b>' + fmtShort(g) + '</b></div>';
+      }
+    });
+    miniTable('tb-red', ['Take out', 'FIFO tax', 'Picked tax', 'Saved'], curve.map(function (x) {
+      return [fmtShort(x.target), fmtShort(x.fifo), fmtShort(x.best), fmtShort(x.fifo - x.best)];
+    }));
+
+    var cols = [
+      { k: 'First in, first out', r: red.fifo, why: 'What a fund house does by default.' },
+      { k: 'Cheapest lots first', r: red.best, why: 'Losses, then the lots that cost least per rupee.' }
+    ];
+    var win = red.saving > 1 ? 1 : 0;
+    $('#redCols').innerHTML = cols.map(function (c, ci) {
+      var lines = c.r.sold.slice(0, 6).map(function (x) {
+        return '<div class="prow"><span class="pk">' + x.name + (x.whole ? '' : ' (part)') + '</span>' +
+          '<span class="pv">' + fmtShort(x.proceeds) + '</span></div>';
+      }).join('');
+      if (c.r.sold.length > 6) lines += '<div class="prow"><span class="pk">and ' + (c.r.sold.length - 6) + ' more</span></div>';
+      return '<div class="pcol' + (ci === win && red.saving > 1 ? ' win' : '') + '">' +
+        '<div class="ph">' + c.k + '</div>' +
+        '<div class="pn">' + fmtShort(c.r.incremental) + '</div>' +
+        '<div class="ps">of tax, redeeming ' + fmtShort(c.r.gross) + ' to hand you ' + fmtShort(p.target) + '. ' + c.why + '</div>' +
+        '<div style="margin-top:9px">' + (lines || '<div class="prow"><span class="pk">Nothing to sell</span></div>') + '</div>' +
+      '</div>';
+    }).join('');
+    $('#redNote').innerHTML = red.fifo.short
+      ? 'Selling everything you hold does not raise ' + fmtShort(p.target) + ' after tax. The figures above are for a full liquidation.'
+      : (red.saving > 1
+        ? 'Picking lots saves <b>' + fmtShort(red.saving) + '</b> on this one withdrawal — ' +
+          pct(red.saving / Math.max(1, p.target), 2) + ' of the money you wanted. Mutual funds redeem first-in-first-out unless you place separate requests against specific purchase dates; shares in demat you can nominate.'
+        : 'Both orderings cost the same here. That happens when the lots are similar, or when the whole withdrawal fits inside the exemption.');
+  } else {
+    $('#redCols').innerHTML = '';
+    $('#redNote').textContent = 'Set a withdrawal target on the Holdings tab to compare the two orderings.';
+  }
+
+  /* ---- the long game ------------------------------------------------------
+     Both absolute tax lines run to tens of lakh and sit almost on top of each
+     other, so plotting them buries the point. The difference is the point. */
+  var pr = pj.rows;
+  var pjSeries = [
+    { name: 'Tax removed by harvesting', color: C3, type: 'area', opacity: .18,
+      values: pr.map(function (x) { return x.saved; }), endLabel: true }
+  ];
+  legend($('#lg-proj'), pjSeries);
+  drawChart($('#c-proj'), {
+    x: pr, series: pjSeries, height: 230,
+    xLabel: function (i) { return i === 0 ? 'now' : 'y' + i; },
+    xTip: function (i) { return i === 0 ? 'today' : 'in ' + i + ' year' + (i > 1 ? 's' : ''); },
+    tip: $('#t-proj'),
+    extraTip: function (i) {
+      return '<div class="tr" style="border-top:1px solid var(--hair);margin-top:5px;padding-top:5px">' +
+        'Tax if you never harvested<b>' + fmtShort(pr[i].taxNever) + '</b></div>' +
+        '<div class="tr">If you harvested every year<b>' + fmtShort(pr[i].taxEvery) + '</b></div>';
+    }
+  });
+  miniTable('tb-proj', ['Year', 'Holding worth', 'Tax if never harvested', 'Tax if harvested', 'Saved'],
+    pr.filter(function (x, i) { return i % Math.max(1, Math.round(pr.length / 12)) === 0 || i === pr.length - 1; }).map(function (x) {
+      return [x.t === 0 ? 'now' : 'y' + x.t, fmtShort(x.value), fmtShort(x.taxNever), fmtShort(x.taxEvery), fmtShort(x.saved)];
+    }));
+
+  /* ---- carry-forward ledger ---- */
+  var led = [];
+  if (p.cfStcl > 0) led.push({ l: 'Short-term loss from ' + H.fyLabel(p.cfStclFy), used: liq.usedCfStcl,
+    amt: p.cfStcl, exp: H.lossExpiryFy(p.cfStclFy) });
+  if (p.cfLtcl > 0) led.push({ l: 'Long-term loss from ' + H.fyLabel(p.cfLtclFy), used: liq.usedCfLtcl,
+    amt: p.cfLtcl, exp: H.lossExpiryFy(p.cfLtclFy) });
+  var ledHtml = led.map(function (x) {
+    var leftAmt = x.amt - x.used;
+    var dead = x.exp < p.fy;
+    return '<div class="flowrow"><span>' + x.l + ' · usable until ' + H.fyLabel(x.exp) + '</span>' +
+      '<span class="fv ' + (dead ? 'bad' : leftAmt > 1 ? '' : 'good') + '">' +
+      (dead ? 'expired' : leftAmt > 1 ? fmtShort(leftAmt) + ' unused' : 'fully used') + '</span></div>';
+  }).join('');
+  var out = [];
+  if (liq.cfOutStcl > 1) out.push('<div class="flowrow"><span>Short-term loss to carry into ' + H.fyLabel(p.fy + 1) +
+    '</span><span class="fv">' + fmtShort(liq.cfOutStcl) + '</span></div>');
+  if (liq.cfOutLtcl > 1) out.push('<div class="flowrow"><span>Long-term loss to carry into ' + H.fyLabel(p.fy + 1) +
+    '</span><span class="fv">' + fmtShort(liq.cfOutLtcl) + '</span></div>');
+  $('#ledger').innerHTML = (ledHtml + out.join('')) ||
+    '<p class="hint" style="margin:0">Nothing carried forward, and nothing left over if you sold today.</p>';
+}
+
+function miniTable(id, head, body) {
+  var h = '<table><thead><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>';
+  h += body.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('');
+  $('#' + id).innerHTML = h + '</tbody></table>';
+}
+
+/* ---------------- actions ---------------- */
+function renderActions(s, p, r) {
+  var pos = r.pos, hv = r.hv, red = r.red, pj = r.pj, liq = r.liq, out = [];
+  var daysLeft = H.daysBetween(new Date(), p.fyEnd);
+  var deadline = '31 March ' + (p.fy + 1);
+
+  if (hv.used > 500 && daysLeft >= 0) {
+    var lines = hv.plan.map(function (x) {
+      return fmtFull(x.proceeds) + ' of ' + x.name + (x.whole ? ' (all of it)' : ' — ' + Math.round(x.units) + ' units');
+    });
+    out.push({
+      sev: daysLeft < 45 ? 0 : 1, ico: '✂', tone: '--s3',
+      nm: 'Sell ' + fmtFull(hv.proceeds) + ' and buy it straight back, before ' + deadline,
+      nt: 'This books ' + fmtShort(hv.used) + ' of long-term gain against an exemption that does not carry over. ' +
+          'You end the day holding the same thing with a cost base ' + fmtShort(hv.used) + ' higher, and no tax to pay on the gain. ' +
+          'India has no wash-sale rule, so buying straight back is clean. ' +
+          (daysLeft < 45 ? 'There are only ' + daysLeft + ' days left.' : daysLeft + ' days left.'),
+      amt: lines.join(' · ') + ' — removes <b>' + fmtShort(hv.taxRemoved) + '</b> of future tax' +
+           (hv.friction >= 1 ? ' for about ' + fmtShort(hv.friction) + ' in costs.' : ' at no cost.')
+    });
+  } else if (hv.room > 500 && daysLeft >= 0) {
+    out.push({
+      sev: 3, ico: '✂', tone: '--warn',
+      nm: fmtShort(hv.room) + ' of exemption will go unused this year',
+      nt: 'Nothing you hold is equity, past twelve months and showing a gain, so there is nothing to book against it. ' +
+          'The allowance is annual and does not carry over.' +
+          (r.nextMature ? ' ' + r.nextMature.name + ' turns long term on ' + H.fmtDate(r.nextMature.matureOn) + '.' : ''),
+      amt: ''
+    });
+  } else if (daysLeft >= 0) {
+    out.push({ done: true, ico: '✂', tone: '--s3', nm: 'The exemption is fully used this year',
+      nt: fmtShort(p.realised.ltcg112A) + ' of long-term equity gain is already on the year.', amt: '' });
+  }
+
+  var lossLots = pos.rows.filter(function (x) { return x.gain < -1000; })
+    .sort(function (a, b) { return a.gain - b.gain; });
+  if (lossLots.length) {
+    var totalLoss = lossLots.reduce(function (a, x) { return a + (-x.gain); }, 0);
+    var stLoss = lossLots.filter(function (x) { return !x.longTerm; }).reduce(function (a, x) { return a + (-x.gain); }, 0);
+    out.push({
+      sev: daysLeft >= 0 && daysLeft < 45 ? 0 : 2, ico: '↓', tone: '--crit',
+      nm: 'Book ' + fmtShort(totalLoss) + ' of loss before ' + deadline,
+      nt: 'Losses only count once you sell. ' +
+          (stLoss > 0
+            ? fmtShort(stLoss) + ' of it is short-term, which sets off against any capital gain — including the ones taxed at your slab rate, where it is worth the most.'
+            : 'All of it is long-term, so it can only set off against long-term gains.') +
+          ' Anything unused carries forward eight years, provided you file on time.',
+      amt: lossLots.slice(0, 3).map(function (x) { return x.name + ' ' + fmtShort(-x.gain); }).join(' · ')
+    });
+  }
+
+  var soon = pos.rows.filter(function (x) { return !x.longTerm && !x.forcedSlab && x.gain > 0 && x.daysToLong <= 120; })
+    .sort(function (a, b) { return a.daysToLong - b.daysToLong; });
+  if (soon.length) {
+    var x0 = soon[0];
+    var costNow = x0.gain * x0.rate * (1 + p.cess);
+    var costLater = x0.gain * (x0.cls === 'equity' ? 0.125 : 0.125) * (1 + p.cess);
+    out.push({
+      sev: 2, ico: '⏳', tone: '--s2',
+      nm: x0.name + ' turns long term on ' + H.fmtDate(x0.matureOn),
+      nt: 'That is ' + x0.daysToLong + ' days away. Selling it now taxes the gain at ' + pct(x0.rate, 0) +
+          '; waiting takes it to 12.5%' + (x0.cls === 'equity' ? ' and lets it use the exemption' : '') +
+          '. If you need cash before then, take it from something else.',
+      amt: 'On ' + fmtShort(x0.gain) + ' of gain that is <b>' + fmtShort(Math.max(0, costNow - costLater)) + '</b> of difference.'
+    });
+  }
+
+  if (red && red.saving > 500) {
+    out.push({
+      sev: 1, ico: '⇄', tone: '--s1',
+      nm: 'Redeeming ' + fmtShort(p.target) + ' by picking lots saves ' + fmtShort(red.saving),
+      nt: 'First-in-first-out sells your oldest units, which are usually the ones carrying the biggest gain. ' +
+          'Choosing the cheapest lots instead gets you the same money in hand for less tax. ' +
+          'With mutual funds you do this by placing separate redemption requests against specific purchase dates.',
+      amt: 'FIFO ' + fmtShort(red.fifo.incremental) + ' of tax · picked ' + fmtShort(red.best.incremental) +
+           '. You redeem ' + fmtShort(red.best.gross) + ' instead of ' + fmtShort(red.fifo.gross) + '.'
+    });
+  }
+
+  var expiring = [];
+  if (p.cfStcl > 0 && liq.cfOutStcl > 1000) expiring.push({ amt: p.cfStcl - liq.usedCfStcl, fy: H.lossExpiryFy(p.cfStclFy), kind: 'Short-term' });
+  if (p.cfLtcl > 0 && liq.cfOutLtcl > 1000) expiring.push({ amt: p.cfLtcl - liq.usedCfLtcl, fy: H.lossExpiryFy(p.cfLtclFy), kind: 'Long-term' });
+  expiring.filter(function (e) { return e.fy - p.fy <= 3; }).forEach(function (e) {
+    out.push({
+      sev: 1, ico: '↺', tone: '--crit',
+      nm: e.kind + ' loss of ' + fmtShort(e.amt) + ' expires after ' + H.fyLabel(e.fy),
+      nt: (e.fy - p.fy) + ' more years to use it. Realising gains against a loss that is about to lapse is free money — ' +
+          'unlike the exemption, this one you can only spend against a matching gain.',
+      amt: 'Worth up to <b>' + fmtShort(e.amt * (e.kind === 'Short-term' ? Math.max(p.slabRate, 0.125) : 0.125) * (1 + p.cess)) + '</b> in tax.'
+    });
+  });
+
+  var forced = pos.rows.filter(function (x) { return x.forcedSlab; });
+  if (forced.length) {
+    var fv = forced.reduce(function (a, x) { return a + x.value; }, 0);
+    var fg = forced.reduce(function (a, x) { return a + x.gain; }, 0);
+    out.push({
+      sev: 4, ico: '⌗', tone: '--warn',
+      nm: fmtShort(fv) + ' of debt funds will never become long term',
+      nt: 'Units bought on or after 1 April 2023 are taxed at your slab rate whatever the holding period — there is no ' +
+          'twenty-four-month line to wait for and no indexation. Holding them longer buys deferral, not a lower rate.',
+      amt: 'On ' + fmtShort(fg) + ' of gain at ' + pct(p.slabRate, 0) + ' that is <b>' +
+           fmtShort(Math.max(0, fg) * p.slabRate * (1 + p.cess)) + '</b>.'
+    });
+  }
+
+  var gf = pos.rows.filter(function (x) { return x.gfApplied; });
+  if (gf.length) {
+    var saved = gf.reduce(function (a, x) { return a + (x.taxCost - x.cost); }, 0);
+    out.push({
+      sev: 4, ico: '⌂', tone: '--s1',
+      nm: 'Grandfathering takes ' + fmtShort(saved) + ' of gain out of the computation',
+      nt: 'Equity bought before 1 February 2018 is costed at the higher of what you paid and the price on 31 January 2018, ' +
+          'capped at what you sell for. Keep that day\'s NAV or closing price on record for each of these lots — the ' +
+          'AMC statement will not compute it for you, and the ITR schedule asks for it.',
+      amt: gf.map(function (x) { return x.name + ': ' + fmtShort(x.cost) + ' → ' + fmtShort(x.taxCost); }).join(' · ') +
+           '. Worth <b>' + fmtShort(saved * 0.125 * (1 + p.cess)) + '</b> of tax.'
+    });
+  }
+
+  out.push({
+    sev: 5, ico: '↗', tone: '--s3',
+    nm: 'Doing this every year for ' + p.years + ' years removes ' + fmtShort(pj.last.saved) + ' of tax',
+    nt: 'At ' + pct(p.growth, 1) + ' growth, filling the exemption each March lifts the cost base by ' +
+        fmtShort(pj.basisStepUp) + ' over the period. That gain never gets taxed. The habit costs one instruction a year ' +
+        'and one day of being out of the market.',
+    amt: 'Indicative — it assumes the ₹1.25 L exemption and the 12.5% rate stay where they are. Both have moved twice since 2018.'
+  });
+
+  out.push({
+    sev: 6, ico: '◇', tone: '--ink-3',
+    nm: 'What this page does not know',
+    nt: 'Your other income, so no surcharge above ₹50 L and no view on whether the slab rate you typed is right. ' +
+        'Bonus and rights issues, demergers, buybacks, ESOPs, dividends, and anything held outside India. ' +
+        'Advance tax, which falls due in June, September, December and March once the liability crosses ₹10,000 — ' +
+        'harvesting in March does not save you from having estimated it in June.',
+    amt: ''
+  });
+
+  out.sort(function (a, b) { return (a.done ? 90 : a.sev) - (b.done ? 90 : b.sev); });
+  var sev = ['Do first', 'Before 31 March', 'Worth doing', 'Worth knowing', 'Worth knowing', 'The long game', 'Beyond the maths'];
+  $('#actList').innerHTML = out.map(function (a) {
+    var tag = a.done ? '' : '<span class="prio" style="background:var(' + a.tone + ')">' + (sev[a.sev] || 'Consider') + '</span>';
+    return '<div class="act' + (a.done ? ' done' : '') + '">' +
+      '<span class="badge" style="background:var(' + a.tone + ');color:#fff">' + (a.done ? '✓' : a.ico) + '</span>' +
+      '<div class="bd"><div class="nm">' + a.nm + tag + '</div>' +
+      '<div class="nt">' + a.nt + '</div>' +
+      (a.amt ? '<div class="amt">' + a.amt + '</div>' : '') + '</div></div>';
+  }).join('');
+
+  var daysTxt = daysLeft >= 0 ? daysLeft + ' days left in ' + H.fyLabel(p.fy) : H.fyLabel(p.fy) + ' has closed';
+  $('#actIntro').innerHTML = 'Ordered by what stops being possible soonest. ' + daysTxt +
+    '. You are holding <b>' + fmtShort(pos.totals.value) + '</b> across ' + pos.rows.length + ' lot' +
+    (pos.rows.length === 1 ? '' : 's') + ', carrying <b>' + fmtShort(pos.totals.gain) + '</b> of unrealised gain — ' +
+    pct(pos.totals.gainFrac, 1) + ' of the whole. Selling all of it today would cost <b>' + fmtShort(liq.total) + '</b>.';
+  $('#backNote').textContent = 'FIRE Lab taxes withdrawals with one gain fraction for the whole corpus. Yours is ' +
+    pct(pos.totals.gainFrac, 1) + '.';
+}
+
+/* ---------------- recompute ---------------- */
+var tmr = null;
+function recompute() {
+  clearTimeout(tmr);
+  tmr = setTimeout(function () {
+    var s = readUI();
+    var p = toParams(s);
+    var pos = H.positions(state.lots, p);
+
+    /* Two computations, deliberately separate: what the year already carries,
+       and what selling everything today would add to it. */
+    var realisedOnly = H.setOff(p.realised, p);
+    var liq = H.setOff(H.addBuckets(p.realised, pos.buckets), p);
+    var hv = H.harvest(pos.rows, realisedOnly.exemptionLeft, p);
+    var red = H.redemption(pos.rows, p.target, p);
+    var pj = H.project({
+      value: pos.totals.equityValue, basis: pos.totals.equityTaxCost,
+      years: p.years, growth: p.growth, cess: p.cess
+    });
+    var nextMature = pos.rows.filter(function (x) { return !x.longTerm && !x.forcedSlab && x.cls === 'equity'; })
+      .sort(function (a, b) { return a.daysToLong - b.daysToLong; })[0] || null;
+
+    var r = { pos: pos, liq: liq, realisedOnly: realisedOnly, hv: hv, red: red, pj: pj, nextMature: nextMature };
+    LAST = { s: s, p: p, r: r };
+
+    renderLotStats(pos, p);
+    hints(s, p, r);
+    if ($('#pg-analysis').classList.contains('on')) renderAnalysis(s, p, r);
+    renderActions(s, p, r);
+    save();
+    publish(r);
+  }, 90);
+}
+
+/* ---------------- wiring ---------------- */
+fillYears();
+
+Kit.initShell({
+  tool: 'harvest',
+  resetKey: KEY,
+  onChange: function () { recompute(); },
+  onTheme: function () { if (LAST && $('#pg-analysis').classList.contains('on')) renderAnalysis(LAST.s, LAST.p, LAST.r); },
+  onTab: function (t) { if (t === 'analysis' && LAST) renderAnalysis(LAST.s, LAST.p, LAST.r); }
+});
+
+document.addEventListener('input', function (e) { if (e.target.classList.contains('inp') && e.target.id) recompute(); });
+document.addEventListener('change', function (e) { if (e.target.tagName === 'SELECT' && e.target.id) recompute(); });
+$$('.sw input[type=checkbox]').forEach(function (c) { c.addEventListener('change', recompute); });
+$('#addLot').addEventListener('click', function () {
+  state.lots.push({ name: 'New lot', cls: 'equity', buyDate: monthsAgo(18), units: 100, buyPrice: 100, nav: 130, fmv: 0 });
+  buildLots(); recompute();
+});
+$('#pullSuite').addEventListener('click', function () { pullFromSuite(false); recompute(); });
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-tbl]'); if (!b) return;
+  var t = $('#' + b.dataset.tbl); t.classList.toggle('on');
+  b.textContent = t.classList.contains('on') ? 'Hide numbers' : 'Show numbers';
+});
+var rt = null;
+window.addEventListener('resize', function () {
+  clearTimeout(rt);
+  rt = setTimeout(function () { if (LAST && $('#pg-analysis').classList.contains('on')) renderAnalysis(LAST.s, LAST.p, LAST.r); }, 180);
+});
+
+/* ---------------- boot ---------------- */
+var had = load();
+renderFromSuite();
+if (!had) pullFromSuite(true);
+buildLots();
+recompute();
+})();
+</script>
+</body>
+</html>
