@@ -1,0 +1,1656 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=5">
+<title>FIRE Lab — Inflation, Corpus &amp; Milestones</title>
+<meta name="description" content="Client-side FI/FIRE projection: step-up inflation, lump sum, step-up SIP, step-up withdrawals, India tax, milestones.">
+<meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FIRE Lab">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232a78d6'/%3E%3Cpath d='M14 46 L26 32 L36 38 L50 18' stroke='%23fff' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='50' cy='18' r='5' fill='%231baf7a'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<style>
+/* ============ tokens ============ */
+:root{
+  color-scheme:light;
+  --surface-1:#fcfcfb; --plane:#f4f4f1; --surface-2:#ffffff;
+  --ink-1:#0b0b0b; --ink-2:#52514e; --ink-3:#898781;
+  --grid:#e1e0d9; --axis:#c3c2b7; --hair:rgba(11,11,11,.10);
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a;
+  --s1-soft:rgba(42,120,214,.14); --s2-soft:rgba(235,104,52,.12); --s3-soft:rgba(27,175,122,.16);
+  --good:#0ca30c; --warn:#fab219; --crit:#d03b3b; --good-ink:#006300;
+  --shadow:0 1px 2px rgba(11,11,11,.05), 0 8px 24px -12px rgba(11,11,11,.18);
+  --r:16px; --r-sm:10px;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+:root[data-theme="dark"], :root[data-theme="auto"]{color-scheme:light}
+@media (prefers-color-scheme:dark){
+  :root[data-theme="auto"]{
+    color-scheme:dark;
+    --surface-1:#1a1a19; --plane:#0d0d0d; --surface-2:#222221;
+    --ink-1:#ffffff; --ink-2:#c3c2b7; --ink-3:#898781;
+    --grid:#2c2c2a; --axis:#383835; --hair:rgba(255,255,255,.10);
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70;
+    --s1-soft:rgba(57,135,229,.18); --s2-soft:rgba(217,89,38,.16); --s3-soft:rgba(25,158,112,.20);
+    --good:#0ca30c; --warn:#fab219; --crit:#d03b3b; --good-ink:#0ca30c;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.7);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --surface-1:#1a1a19; --plane:#0d0d0d; --surface-2:#222221;
+  --ink-1:#ffffff; --ink-2:#c3c2b7; --ink-3:#898781;
+  --grid:#2c2c2a; --axis:#383835; --hair:rgba(255,255,255,.10);
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70;
+  --s1-soft:rgba(57,135,229,.18); --s2-soft:rgba(217,89,38,.16); --s3-soft:rgba(25,158,112,.20);
+  --good-ink:#0ca30c;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -12px rgba(0,0,0,.7);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:var(--font); background:var(--plane); color:var(--ink-1);
+  font-size:15px; line-height:1.45; overscroll-behavior-y:none;
+  padding-bottom:calc(72px + env(safe-area-inset-bottom));
+}
+/* ============ app bar ============ */
+.appbar{
+  position:sticky; top:0; z-index:40; background:color-mix(in srgb,var(--plane) 88%,transparent);
+  backdrop-filter:saturate(180%) blur(14px); -webkit-backdrop-filter:saturate(180%) blur(14px);
+  border-bottom:1px solid var(--hair); padding:calc(8px + env(safe-area-inset-top)) 14px 8px;
+  display:flex; align-items:center; gap:10px;
+}
+.brand{display:flex;align-items:center;gap:9px;font-weight:680;letter-spacing:-.02em;font-size:16px}
+.brand .dot{width:22px;height:22px;border-radius:7px;background:var(--s1);display:grid;place-items:center}
+.brand .dot svg{width:14px;height:14px}
+.spacer{flex:1}
+.iconbtn{
+  width:38px;height:38px;border-radius:11px;border:1px solid var(--hair);background:var(--surface-1);
+  color:var(--ink-2);display:grid;place-items:center;cursor:pointer;font-size:15px;
+}
+.iconbtn:active{transform:scale(.94)}
+.ghostbtn{
+  height:38px;padding:0 13px;border-radius:11px;border:1px solid var(--hair);background:var(--surface-1);
+  color:var(--ink-1);font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;
+}
+/* ============ layout ============ */
+main{padding:14px; max-width:760px; margin:0 auto}
+@media(min-width:820px){ main{max-width:1080px} }
+.tabpage{display:none} .tabpage.on{display:block}
+.card{
+  background:var(--surface-1); border:1px solid var(--hair); border-radius:var(--r);
+  box-shadow:var(--shadow); margin-bottom:12px; overflow:hidden;
+}
+.card-h{
+  display:flex;align-items:center;gap:10px;padding:14px 15px;cursor:pointer;user-select:none;
+}
+.card-h h2{margin:0;font-size:14.5px;font-weight:670;letter-spacing:-.01em;flex:1}
+.card-h .sub{font-size:12px;color:var(--ink-3);font-weight:500}
+.card-h .chev{transition:transform .18s ease;color:var(--ink-3);font-size:12px}
+.card.open .card-h .chev{transform:rotate(90deg)}
+.card-b{display:none;padding:0 15px 15px}
+.card.open .card-b{display:block}
+.sect-ico{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-size:14px;flex:none}
+/* ============ form ============ */
+.row{display:grid;gap:10px;margin-bottom:11px}
+.row.two{grid-template-columns:1fr 1fr}
+.row.three{grid-template-columns:1fr 1fr 1fr}
+label.f{display:block}
+label.f > .lb{display:block;font-size:12.5px;color:var(--ink-2);font-weight:560;margin-bottom:5px;letter-spacing:-.005em}
+.inp{
+  width:100%;height:46px;border-radius:12px;border:1px solid var(--hair);background:var(--surface-2);
+  color:var(--ink-1);font:inherit;font-size:15.5px;font-weight:560;padding:0 12px;
+  font-variant-numeric:tabular-nums; appearance:none;
+}
+.inp:focus{outline:2px solid var(--s1);outline-offset:-1px;border-color:transparent}
+.inp.pfx{padding-left:30px}
+.wrap{position:relative}
+.wrap .unit{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--ink-3);font-size:14px;pointer-events:none}
+.wrap .unit.r{left:auto;right:11px}
+.wrap .inp.sfx{padding-right:32px}
+.hint{font-size:11.5px;color:var(--ink-3);margin-top:5px;line-height:1.35}
+select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--ink-3) 50%),linear-gradient(135deg,var(--ink-3) 50%,transparent 50%);
+  background-position:calc(100% - 17px) 21px,calc(100% - 12px) 21px;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:32px}
+.seg{display:flex;background:var(--plane);border:1px solid var(--hair);border-radius:12px;padding:3px;gap:3px}
+.seg button{
+  flex:1;height:38px;border:0;border-radius:9px;background:transparent;color:var(--ink-2);
+  font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;padding:0 6px;
+}
+.seg button[aria-pressed="true"]{background:var(--surface-1);color:var(--ink-1);box-shadow:0 1px 3px rgba(0,0,0,.10)}
+.sw{display:flex;align-items:center;gap:11px;padding:9px 0;cursor:pointer}
+.sw .track{width:46px;height:28px;border-radius:99px;background:var(--axis);position:relative;transition:background .16s;flex:none}
+.sw .track::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:99px;background:#fff;transition:transform .16s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.sw input{position:absolute;opacity:0;pointer-events:none}
+.sw input:checked + .track{background:var(--s1)}
+.sw input:checked + .track::after{transform:translateX(18px)}
+.sw .txt{font-size:13.5px;font-weight:560}
+.rowlist{display:flex;flex-direction:column;gap:8px}
+.rowitem{display:grid;grid-template-columns:1fr 1fr auto;gap:7px;align-items:center}
+.rowitem .del{width:38px;height:38px;border-radius:10px;border:1px solid var(--hair);background:var(--surface-2);color:var(--crit);cursor:pointer;font-size:16px;line-height:1}
+.addbtn{margin-top:8px;height:40px;width:100%;border-radius:11px;border:1px dashed var(--axis);background:transparent;color:var(--ink-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.divider{height:1px;background:var(--hair);margin:14px -15px}
+.grp-t{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin:2px 0 9px}
+</style>
+</head>
+<body>
+<style>
+/* ============ results ============ */
+.filterbar{
+  position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:30;margin:-14px -14px 12px;padding:10px 14px;
+  background:color-mix(in srgb,var(--plane) 90%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--hair);display:flex;gap:8px;align-items:center;overflow-x:auto;scrollbar-width:none;
+}
+.filterbar::-webkit-scrollbar{display:none}
+.hero{
+  background:var(--surface-1);border:1px solid var(--hair);border-radius:var(--r);box-shadow:var(--shadow);
+  padding:18px 16px;margin-bottom:12px;position:relative;overflow:hidden;
+}
+.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 90% at 100% 0%,var(--s1-soft),transparent 62%);pointer-events:none}
+.hero .kicker{font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3)}
+.hero .fig{font-size:44px;line-height:1.04;font-weight:700;letter-spacing:-.035em;margin:7px 0 2px}
+.hero .fig .u{font-size:24px;font-weight:620;color:var(--ink-2);letter-spacing:-.01em}
+.hero .cap{font-size:13.5px;color:var(--ink-2)}
+.hero .cap b{color:var(--ink-1);font-weight:640}
+.hero.miss::before{background:radial-gradient(120% 90% at 100% 0%,rgba(208,59,59,.13),transparent 62%)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+@media(min-width:640px){.tiles{grid-template-columns:repeat(4,1fr)}}
+.tile{background:var(--surface-1);border:1px solid var(--hair);border-radius:14px;padding:12px 13px;box-shadow:var(--shadow)}
+.tile .t{font-size:11.5px;color:var(--ink-3);font-weight:600;letter-spacing:-.005em;display:flex;align-items:center;gap:5px;min-height:16px}
+.tile .v{font-size:23px;font-weight:690;letter-spacing:-.03em;margin-top:5px;line-height:1.12}
+.tile .d{font-size:11.5px;color:var(--ink-2);margin-top:3px}
+.swatch{width:9px;height:9px;border-radius:3px;flex:none}
+/* charts */
+.chartcard{background:var(--surface-1);border:1px solid var(--hair);border-radius:var(--r);box-shadow:var(--shadow);margin-bottom:12px;padding:15px 4px 10px}
+.chartcard h3{margin:0 11px 2px;font-size:14.5px;font-weight:670;letter-spacing:-.015em}
+.chartcard .why{margin:0 11px 10px;font-size:12px;color:var(--ink-3);line-height:1.4}
+.legend{display:flex;flex-wrap:wrap;gap:11px;margin:0 11px 9px}
+.legend span{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2);font-weight:540}
+.legend i{width:12px;height:3px;border-radius:2px;display:block}
+.legend i.sq{width:10px;height:10px;border-radius:3px}
+.legend i.dash{background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 7px)}
+.plot{width:100%;display:block;touch-action:pan-y}
+.tip{
+  position:absolute;pointer-events:none;background:var(--surface-2);border:1px solid var(--hair);
+  border-radius:11px;padding:9px 11px;box-shadow:0 8px 26px -8px rgba(0,0,0,.32);font-size:12px;
+  min-width:130px;z-index:10;opacity:0;transition:opacity .1s;
+}
+.tip.on{opacity:1}
+.tip .th{font-weight:700;font-size:12px;margin-bottom:5px;color:var(--ink-1);font-variant-numeric:tabular-nums}
+.tip .tr{display:flex;align-items:center;gap:7px;margin-top:3px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.tip .tr b{margin-left:auto;color:var(--ink-1);font-weight:640}
+.chartwrap{position:relative}
+.tblbtn{margin:6px 11px 0;font-size:11.5px;color:var(--ink-3);background:none;border:0;padding:4px 0;cursor:pointer;font-family:inherit;text-decoration:underline;text-underline-offset:2px}
+.minitbl{margin:8px 11px 0;max-height:230px;overflow:auto;border:1px solid var(--hair);border-radius:10px;display:none}
+.minitbl.on{display:block}
+.minitbl table{width:100%;border-collapse:collapse;font-size:11.5px;font-variant-numeric:tabular-nums}
+.minitbl th{position:sticky;top:0;background:var(--surface-2);text-align:right;padding:7px 9px;font-weight:640;color:var(--ink-2);border-bottom:1px solid var(--hair);white-space:nowrap}
+.minitbl th:first-child,.minitbl td:first-child{text-align:left}
+.minitbl td{padding:6px 9px;text-align:right;border-bottom:1px solid var(--hair);color:var(--ink-2);white-space:nowrap}
+/* milestones */
+.ms{background:var(--surface-1);border:1px solid var(--hair);border-radius:14px;box-shadow:var(--shadow);padding:13px 14px;margin-bottom:10px;display:flex;gap:12px;align-items:flex-start}
+.ms .badge{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:16px;flex:none;font-weight:700}
+.ms .nm{font-size:14.5px;font-weight:660;letter-spacing:-.01em}
+.ms .nt{font-size:12px;color:var(--ink-3);margin-top:2px;line-height:1.4}
+.ms .when{margin-left:auto;text-align:right;flex:none}
+.ms .when .yr{font-size:16px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ms .when .ag{font-size:11.5px;color:var(--ink-3);font-variant-numeric:tabular-nums}
+.ms.no .when .yr{color:var(--ink-3);font-size:13px;font-weight:600}
+.ms .amt{font-size:12px;color:var(--ink-2);margin-top:5px;font-variant-numeric:tabular-nums}
+.timeline{position:relative;padding-left:26px;margin:4px 0 14px}
+.timeline::before{content:"";position:absolute;left:8px;top:8px;bottom:8px;width:2px;background:var(--grid);border-radius:2px}
+.tl-item{position:relative;padding:9px 0}
+.tl-item::before{content:"";position:absolute;left:-22px;top:15px;width:11px;height:11px;border-radius:99px;background:var(--s1);border:2.5px solid var(--surface-1)}
+.tl-item.dim::before{background:var(--axis)}
+.tl-item.bad::before{background:var(--crit)}
+.tl-item .a{font-size:13.5px;font-weight:620}
+.tl-item .b{font-size:12px;color:var(--ink-3)}
+.tbl-full{overflow:auto;border:1px solid var(--hair);border-radius:12px;background:var(--surface-1);box-shadow:var(--shadow);max-height:72vh}
+.tbl-full table{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tbl-full th{position:sticky;top:0;z-index:2;background:var(--surface-2);padding:9px 10px;text-align:right;font-weight:650;color:var(--ink-2);border-bottom:1px solid var(--hair)}
+.tbl-full td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--hair);color:var(--ink-2)}
+.tbl-full tr.fi td{background:var(--s1-soft)}
+.tbl-full th:first-child,.tbl-full td:first-child{text-align:left;position:sticky;left:0;background:var(--surface-1);font-weight:640;color:var(--ink-1)}
+.tbl-full th:first-child{background:var(--surface-2);z-index:3}
+.note{font-size:12px;color:var(--ink-3);line-height:1.5;padding:12px 14px;background:var(--surface-1);border:1px solid var(--hair);border-radius:12px;margin-bottom:12px}
+.note b{color:var(--ink-2)}
+/* tab bar */
+.tabbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;
+  background:color-mix(in srgb,var(--surface-1) 92%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border-top:1px solid var(--hair);padding:6px 6px calc(6px + env(safe-area-inset-bottom));
+}
+.tabbar button{
+  flex:1;border:0;background:transparent;color:var(--ink-3);font:inherit;font-size:10.5px;font-weight:600;
+  display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;cursor:pointer;border-radius:12px;
+}
+.tabbar button svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.tabbar button[aria-selected="true"]{color:var(--s1)}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(8px);
+  background:var(--ink-1);color:var(--surface-1);padding:9px 16px;border-radius:99px;font-size:12.5px;font-weight:600;
+  opacity:0;pointer-events:none;transition:all .2s;z-index:60;white-space:nowrap}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.pill{display:inline-flex;align-items:center;gap:5px;height:32px;padding:0 12px;border-radius:99px;border:1px solid var(--hair);
+  background:var(--surface-1);color:var(--ink-2);font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;flex:none}
+.pill[aria-pressed="true"]{background:var(--s1);border-color:var(--s1);color:#fff}
+.pill.plain{cursor:default}
+@media print{.tabbar,.appbar,.filterbar{display:none}.tabpage{display:block!important}}
+</style>
+
+<div class="appbar">
+  <div class="brand">
+    <span class="dot"><svg viewBox="0 0 64 64"><path d="M12 48 L26 30 L38 38 L52 14" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    FIRE Lab
+  </div>
+  <div class="spacer"></div>
+  <button class="ghostbtn" id="installBtn" hidden>Install</button>
+  <button class="iconbtn" id="themeBtn" title="Theme" aria-label="Toggle theme">◐</button>
+  <button class="iconbtn" id="resetBtn" title="Reset to defaults" aria-label="Reset">↺</button>
+</div>
+
+<main>
+<!-- ============================ PLAN ============================ -->
+<section class="tabpage on" id="pg-plan">
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s1-soft);color:var(--s1)">◷</span><h2>You &amp; the horizon<span class="sub"> · when the clock starts</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row three">
+        <label class="f"><span class="lb">Current age</span><input class="inp" type="number" inputmode="numeric" id="currentAge" value="35" min="15" max="90"></label>
+        <label class="f"><span class="lb">Project to age</span><input class="inp" type="number" inputmode="numeric" id="projectToAge" value="85" min="20" max="110"></label>
+        <label class="f"><span class="lb">Start year</span><input class="inp" type="number" inputmode="numeric" id="startYear" value="2026" min="2000" max="2100"></label>
+      </div>
+      <p class="hint">Everything below is computed year by year from here, compounding monthly.</p>
+    </div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s3-soft);color:var(--s3)">₹</span><h2>Money going in<span class="sub"> · lump sum + SIP</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="grp-t">Starting corpus</div>
+      <div class="row">
+        <label class="f"><span class="lb">Lump sum you already have</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="lumpSum" value="2500000" min="0" step="10000"></span>
+          <span class="hint" id="lumpSumWords"></span>
+        </label>
+      </div>
+
+      <div class="divider"></div>
+      <div class="grp-t">Monthly SIP</div>
+      <div class="row two">
+        <label class="f"><span class="lb">SIP per month</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="sipMonthly" value="60000" min="0" step="1000"></span>
+        </label>
+        <label class="f"><span class="lb">Step up every</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="numeric" id="sipStepEvery" value="1" min="1" max="10"><span class="unit r">yr</span></span>
+        </label>
+      </div>
+      <div class="row"><div class="seg" id="sipStepMode" data-seg>
+        <button type="button" data-v="pct" aria-pressed="true">Step up by %</button>
+        <button type="button" data-v="amt" aria-pressed="false">Step up by ₹</button>
+      </div></div>
+      <div class="row two">
+        <label class="f" data-when="sipStepMode=pct"><span class="lb">Annual step-up</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="sipStepPct" value="10" min="0" max="50" step="0.5"><span class="unit r">%</span></span>
+        </label>
+        <label class="f" data-when="sipStepMode=amt"><span class="lb">Annual step-up</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="sipStepAmt" value="5000" min="0" step="500"></span>
+        </label>
+        <label class="f"><span class="lb">Cap SIP at (0 = no cap)</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="sipCap" value="0" min="0" step="5000"></span>
+        </label>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb">Start SIP at age</span><input class="inp" type="number" inputmode="numeric" id="sipStartAge" value="35"></label>
+        <label class="f"><span class="lb">Stop SIP at age</span><input class="inp" type="number" inputmode="numeric" id="sipStopAge" value="55"></label>
+      </div>
+      <p class="hint" id="sipPreview"></p>
+
+      <div class="divider"></div>
+      <div class="grp-t">One-off additions <span style="text-transform:none;letter-spacing:0;font-weight:500">(bonus, ESOP, property sale — in today's money)</span></div>
+      <div class="rowlist" id="windfallList"></div>
+      <button class="addbtn" type="button" id="addWindfall">+ Add a one-off amount</button>
+    </div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s2-soft);color:var(--s2)">↗</span><h2>Inflation<span class="sub"> · with step-up</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row"><div class="seg" id="inflMode" data-seg>
+        <button type="button" data-v="const" aria-pressed="true">Constant</button>
+        <button type="button" data-v="drift" aria-pressed="false">Drifting</button>
+        <button type="button" data-v="segments" aria-pressed="false">Regimes</button>
+      </div></div>
+      <div class="row two">
+        <label class="f"><span class="lb">Base inflation</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="inflBase" value="6" min="0" max="30" step="0.25"><span class="unit r">%</span></span>
+        </label>
+        <label class="f"><span class="lb">Lifestyle premium <span title="Your personal basket (school fees, healthcare, travel) usually inflates faster than CPI.">ⓘ</span></span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="lifestylePremium" value="0.5" min="0" max="10" step="0.25"><span class="unit r">pp</span></span>
+        </label>
+      </div>
+      <div data-when="inflMode=drift">
+        <div class="row three">
+          <label class="f"><span class="lb">Change per year</span>
+            <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="inflDrift" value="0.1" step="0.05"><span class="unit r">pp</span></span>
+          </label>
+          <label class="f"><span class="lb">Floor</span>
+            <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="inflMin" value="3" step="0.25"><span class="unit r">%</span></span>
+          </label>
+          <label class="f"><span class="lb">Ceiling</span>
+            <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="inflMax" value="9" step="0.25"><span class="unit r">%</span></span>
+          </label>
+        </div>
+        <p class="hint">Inflation ratchets up (or down) a little every year and stops at the floor/ceiling. Use this to stress-test a persistently hotter decade.</p>
+      </div>
+      <div data-when="inflMode=segments">
+        <div class="grp-t">Inflation regimes</div>
+        <div class="rowlist" id="inflSegList"></div>
+        <button class="addbtn" type="button" id="addInflSeg">+ Add a regime change</button>
+        <p class="hint">From the given age onward, inflation becomes the stated rate. Before the first regime, the base rate applies.</p>
+      </div>
+      <p class="hint" id="inflPreview"></p>
+    </div>
+  </div>
+
+  <div class="card" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s1-soft);color:var(--s1)">%</span><h2>Returns &amp; costs<span class="sub"> · nominal, pre-tax</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row two">
+        <label class="f"><span class="lb">While accumulating</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="retAccum" value="12" step="0.25"><span class="unit r">%</span></span>
+        </label>
+        <label class="f"><span class="lb">After you start withdrawing</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="retWithdraw" value="9" step="0.25"><span class="unit r">%</span></span>
+        </label>
+      </div>
+      <div class="row">
+        <label class="f"><span class="lb">Fund expense ratio / advisory fee</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="expenseRatio" value="0.5" min="0" max="5" step="0.05"><span class="unit r">%</span></span>
+        </label>
+      </div>
+      <p class="hint" id="realRetPreview"></p>
+    </div>
+  </div>
+
+  <div class="card" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s2-soft);color:var(--s2)">↓</span><h2>Spending &amp; withdrawals<span class="sub"> · with step-up</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row">
+        <label class="f"><span class="lb">Your annual expenses today</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="expensesToday" value="1200000" min="0" step="10000"></span>
+          <span class="hint" id="expWords">This drives your FI number. It inflates every year at inflation + lifestyle premium.</span>
+        </label>
+      </div>
+      <div class="divider"></div>
+      <label class="sw"><input type="checkbox" id="wdEnabled" checked><span class="track"></span><span class="txt">Draw money out from a certain age</span></label>
+      <div data-when="wdEnabled=1">
+        <div class="row two">
+          <label class="f"><span class="lb">Start withdrawing at age</span><input class="inp" type="number" inputmode="numeric" id="wdStartAge" value="55"></label>
+          <label class="f"><span class="lb">Stop at age</span><input class="inp" type="number" inputmode="numeric" id="wdStopAge" value="85"></label>
+        </div>
+        <div class="row">
+          <label class="f"><span class="lb">Annual withdrawal, in today's money</span>
+            <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="wdAnnual" value="1200000" min="0" step="10000"></span>
+            <span class="hint"><button type="button" class="tblbtn" id="matchExp" style="margin:4px 0 0">Match my annual expenses</button></span>
+          </label>
+        </div>
+        <div class="row"><div class="seg" id="wdStepMode" data-seg>
+          <button type="button" data-v="inflation" aria-pressed="true">Step up with inflation</button>
+          <button type="button" data-v="custom" aria-pressed="false">Fixed step-up %</button>
+        </div></div>
+        <div class="row" data-when="wdStepMode=custom">
+          <label class="f"><span class="lb">Withdrawal step-up per year</span>
+            <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="wdStepPct" value="5" step="0.25"><span class="unit r">%</span></span>
+          </label>
+        </div>
+        <p class="hint" id="wdPreview"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:rgba(208,59,59,.12);color:var(--crit)">⌗</span><h2>Tax on withdrawals<span class="sub"> · India</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <label class="sw"><input type="checkbox" id="taxOn" checked><span class="track"></span><span class="txt">Apply capital-gains tax when withdrawing</span></label>
+      <div data-when="taxOn=1">
+        <div class="row"><div class="seg" id="taxRegime" data-seg>
+          <button type="button" data-v="equityLTCG" aria-pressed="true">Equity LTCG</button>
+          <button type="button" data-v="slab" aria-pressed="false">Debt / slab</button>
+        </div></div>
+        <div class="row two" data-when="taxRegime=equityLTCG">
+          <label class="f"><span class="lb">LTCG rate</span>
+            <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="ltcgRate" value="12.5" step="0.5"><span class="unit r">%</span></span>
+          </label>
+          <label class="f"><span class="lb">Annual exemption</span>
+            <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="ltcgExemption" value="125000" step="25000"></span>
+          </label>
+        </div>
+        <div class="row" data-when="taxRegime=slab">
+          <label class="f"><span class="lb">Your marginal slab rate</span>
+            <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="slabRate" value="30" step="1"><span class="unit r">%</span></span>
+          </label>
+        </div>
+        <p class="hint">Only the <em>gain</em> portion of each withdrawal is taxed. The app tracks your cost basis year by year, then grosses up the withdrawal so what lands in your bank is the amount you asked for. Rates are editable — verify against current law before relying on them.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s3-soft);color:var(--s3)">◎</span><h2>What counts as "FI"<span class="sub"> · milestone rules</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row two">
+        <label class="f"><span class="lb">Safe withdrawal rate</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="swr" value="3.5" min="1" max="10" step="0.1"><span class="unit r">%</span></span>
+          <span class="hint" id="swrWords"></span>
+        </label>
+        <label class="f"><span class="lb">Coast-FI target age</span><input class="inp" type="number" inputmode="numeric" id="fiTargetAge" value="60"></label>
+      </div>
+      <div class="row three">
+        <label class="f"><span class="lb">Lean FI is</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="leanFactor" value="70" step="5"><span class="unit r">%</span></span>
+        </label>
+        <label class="f"><span class="lb">Fat FI is</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="fatFactor" value="150" step="10"><span class="unit r">%</span></span>
+        </label>
+        <label class="f"><span class="lb">Barista covers</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="baristaCover" value="40" step="5"><span class="unit r">%</span></span>
+        </label>
+      </div>
+      <div class="grp-t" style="margin-top:6px">Wealth markers to track</div>
+      <div class="filterbar" style="position:static;margin:0 0 6px;padding:0;border:0;background:none;backdrop-filter:none" id="markerChips"></div>
+      <p class="hint">Each marker gets a date in nominal rupees and a second date in today's purchasing power — usually years apart.</p>
+    </div>
+  </div>
+
+  <div class="note">Everything runs in your browser. Nothing is uploaded. Your inputs are saved locally on this device so the numbers are still here next time you open it.</div>
+</section>
+<!-- ============================ RESULTS ============================ -->
+<section class="tabpage" id="pg-charts">
+  <div class="filterbar">
+    <button class="pill" id="fNominal" aria-pressed="true">Nominal ₹</button>
+    <button class="pill" id="fReal" aria-pressed="false">Today's ₹</button>
+    <span style="width:1px;height:20px;background:var(--hair);flex:none"></span>
+    <button class="pill" data-zoom="all" aria-pressed="true">Full horizon</button>
+    <button class="pill" data-zoom="fi" aria-pressed="false">To FI</button>
+    <button class="pill" data-zoom="20" aria-pressed="false">Next 20y</button>
+    <span style="width:1px;height:20px;background:var(--hair);flex:none"></span>
+    <button class="pill" id="fLog" aria-pressed="false">Log scale</button>
+  </div>
+
+  <div class="hero" id="hero"></div>
+  <div class="tiles" id="tiles"></div>
+
+  <div class="chartcard">
+    <h3>Your money over time</h3>
+    <p class="why">The whole plan in one line. The shaded band is what it is worth in today's rupees — the gap between the two lines <em>is</em> inflation.</p>
+    <div class="legend" id="lg-wealth"></div>
+    <div class="chartwrap"><svg class="plot" id="c-wealth"></svg><div class="tip" id="t-wealth"></div></div>
+    <button class="tblbtn" data-tbl="tb-wealth">Show numbers</button>
+    <div class="minitbl" id="tb-wealth"></div>
+  </div>
+
+  <div class="chartcard">
+    <h3>What actually built the corpus</h3>
+    <p class="why">Money you put in vs money the market made. Watch the moment the green stops being most of the stack — that is compounding taking over.</p>
+    <div class="legend" id="lg-build"></div>
+    <div class="chartwrap"><svg class="plot" id="c-build"></svg><div class="tip" id="t-build"></div></div>
+    <button class="tblbtn" data-tbl="tb-build">Show numbers</button>
+    <div class="minitbl" id="tb-build"></div>
+  </div>
+
+  <div class="chartcard">
+    <h3>Each year: what you added vs what it earned</h3>
+    <p class="why">The year your portfolio out-earns your own contributions is the single most encouraging date in the whole plan.</p>
+    <div class="legend" id="lg-flows"></div>
+    <div class="chartwrap"><svg class="plot" id="c-flows"></svg><div class="tip" id="t-flows"></div></div>
+    <button class="tblbtn" data-tbl="tb-flows">Show numbers</button>
+    <div class="minitbl" id="tb-flows"></div>
+  </div>
+
+  <div class="chartcard">
+    <h3>The race: expenses vs what the portfolio can pay</h3>
+    <p class="why">Your annual cost of living, inflating — against the income your corpus can safely throw off. Where they cross, you are financially independent.</p>
+    <div class="legend" id="lg-gap"></div>
+    <div class="chartwrap"><svg class="plot" id="c-gap"></svg><div class="tip" id="t-gap"></div></div>
+    <button class="tblbtn" data-tbl="tb-gap">Show numbers</button>
+    <div class="minitbl" id="tb-gap"></div>
+  </div>
+
+  <div class="chartcard">
+    <h3>Progress to your FI number</h3>
+    <p class="why">Corpus as a share of the FI target — which itself is a moving goalpost, because expenses inflate.</p>
+    <div class="chartwrap"><svg class="plot" id="c-prog"></svg><div class="tip" id="t-prog"></div></div>
+  </div>
+
+  <div class="chartcard">
+    <h3>What ₹100 today will be worth</h3>
+    <p class="why">The quiet tax. Read it next to the corpus chart and the nominal numbers stop looking so big.</p>
+    <div class="chartwrap"><svg class="plot" id="c-power"></svg><div class="tip" id="t-power"></div></div>
+  </div>
+
+  <div class="chartcard" style="padding-bottom:16px">
+    <h3>If you are wrong about one thing</h3>
+    <p class="why">FI age when a single assumption moves. This is the honest part of the model — small changes, large consequences.</p>
+    <div id="sens" style="margin:0 11px"></div>
+  </div>
+</section>
+
+<!-- ============================ MILESTONES ============================ -->
+<section class="tabpage" id="pg-ms">
+  <div class="filterbar">
+    <button class="pill" data-msf="all" aria-pressed="true">Everything</button>
+    <button class="pill" data-msf="fi" aria-pressed="false">FI stages</button>
+    <button class="pill" data-msf="wealth" aria-pressed="false">Wealth markers</button>
+    <button class="pill" data-msf="dynamic" aria-pressed="false">Turning points</button>
+  </div>
+  <div class="chartcard" style="padding:15px 15px 8px">
+    <h3 style="margin-left:0">The road ahead</h3>
+    <p class="why" style="margin-left:0">Every milestone in order, on one line.</p>
+    <div class="timeline" id="timeline"></div>
+  </div>
+  <div id="msList"></div>
+</section>
+
+<!-- ============================ TABLE ============================ -->
+<section class="tabpage" id="pg-tbl">
+  <div class="filterbar">
+    <button class="pill" id="tblReal" aria-pressed="false">Show today's ₹</button>
+    <button class="pill" id="csvBtn">Download CSV</button>
+  </div>
+  <div class="tbl-full" id="fullTable"></div>
+  <p class="hint" style="padding:10px 2px">Corpus is end-of-year. Contributions and growth are for that year. Withdrawal is the gross amount sold; tax is the slice that goes to the government.</p>
+</section>
+</main>
+
+<nav class="tabbar" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="plan"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Plan</button>
+  <button role="tab" aria-selected="false" data-tab="charts"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="M7 15l4-5 3 3 5-7"/></svg>Charts</button>
+  <button role="tab" aria-selected="false" data-tab="ms"><svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 3.5L16 11H5"/></svg>Milestones</button>
+  <button role="tab" aria-selected="false" data-tab="tbl"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>Table</button>
+</nav>
+<div class="toast" id="toast"></div>
+<!-- ==========================================================================
+     FIRE Lab — single-file client-side app.  No network. No dependencies.
+     ========================================================================== -->
+<script>
+/* ============================================================
+   FIRE Lab — projection engine (pure, no DOM)
+   Monthly compounding, annual reporting.
+   ============================================================ */
+(function (root) {
+  'use strict';
+
+  var M = 12;
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function m2a(annual) { return Math.pow(1 + annual, 1 / M) - 1; }
+
+  /* ---- inflation path -------------------------------------------------- */
+  function inflationAt(p, y) {
+    var r;
+    if (p.inflMode === 'drift') {
+      r = p.inflBase + p.inflDrift * y;
+      r = clamp(r, p.inflMin, p.inflMax);
+    } else if (p.inflMode === 'segments') {
+      r = p.inflBase;
+      var segs = (p.inflSegments || []).slice().sort(function (a, b) { return a.from - b.from; });
+      for (var i = 0; i < segs.length; i++) if (y >= segs[i].from) r = segs[i].rate;
+    } else {
+      r = p.inflBase;
+    }
+    return r;
+  }
+
+  /* ---- SIP for a given year ------------------------------------------- */
+  function sipMonthlyAt(p, y) {
+    if (p.sipMonthly <= 0) return 0;
+    if (y < p.sipStart) return 0;
+    if (y > p.sipStop) return 0;
+    var n = y - p.sipStart;                       // step-ups applied
+    var everyN = Math.max(1, p.sipStepEvery || 1);
+    var steps = Math.floor(n / everyN);
+    var v;
+    if (p.sipStepMode === 'amt') v = p.sipMonthly + p.sipStepAmt * steps;
+    else v = p.sipMonthly * Math.pow(1 + p.sipStepPct, steps);
+    if (p.sipCap > 0) v = Math.min(v, p.sipCap);
+    return Math.max(0, v);
+  }
+
+  /* ---- tax gross-up ----------------------------------------------------
+     Need NET `want`. Gain fraction g of every rupee withdrawn is taxable.
+     equityLTCG: tax = max(0, gross*g - exemption) * rate
+     slab:       tax = gross*g * slabRate  (no exemption)
+     Closed form: gross = (want - exemption*rate) / (1 - g*rate)  [when above exemption]
+  ------------------------------------------------------------------------ */
+  function grossUp(want, g, p) {
+    if (!p.taxOn || want <= 0 || g <= 0) return { gross: want, tax: 0 };
+    var rate = p.taxRegime === 'slab' ? p.slabRate : p.ltcgRate;
+    var ex = p.taxRegime === 'slab' ? 0 : p.ltcgExemption;
+    if (rate <= 0) return { gross: want, tax: 0 };
+    // does a gross == want already stay under the exemption?
+    if (want * g <= ex) return { gross: want, tax: 0 };
+    var denom = 1 - g * rate;
+    if (denom <= 0.01) denom = 0.01;              // pathological guard
+    var gross = (want - ex * rate) / denom;
+    if (gross < want) gross = want;
+    var tax = Math.max(0, gross * g - ex) * rate;
+    return { gross: gross, tax: tax };
+  }
+
+  /* ---- main simulation ------------------------------------------------- */
+  function simulate(p) {
+    var rows = [];
+    var corpus = p.lumpSum || 0;
+    var basis = p.lumpSum || 0;                   // cost basis (money actually put in, less returned)
+    var contributedCum = p.lumpSum || 0;
+    var withdrawnNetCum = 0, taxCum = 0, feeCum = 0;
+    var inflIdx = 1;                              // general price index
+    var expIdx = 1;                               // personal-expense index (infl + lifestyle premium)
+    var wdIdx = 1;                                // withdrawal escalation index
+    var depletedYear = null;
+
+    for (var y = 0; y < p.years; y++) {
+      var year = p.startYear + y;
+      var age = p.currentAge + y;
+      var infl = inflationAt(p, y);
+      var pInfl = infl + (p.lifestylePremium || 0);
+
+      var withdrawing = p.wdAnnual > 0 && y >= p.wdStart && y <= p.wdStop;
+      var nomRet = (y >= p.wdStart && p.wdAnnual > 0) ? p.retWithdraw : p.retAccum;
+      var netRet = nomRet - (p.expenseRatio || 0);
+      var mr = m2a(netRet);
+      var grossRet = m2a(nomRet);
+
+      var openCorpus = corpus;
+      var yContrib = 0, yGrowth = 0, yFee = 0, yGrossWd = 0, yTax = 0, yNetWd = 0;
+
+      /* windfalls land at the start of the year */
+      (p.windfalls || []).forEach(function (w) {
+        if (w.year === y && w.amount > 0) {
+          var amt = w.today ? w.amount * inflIdx : w.amount;
+          corpus += amt; basis += amt; contributedCum += amt; yContrib += amt;
+        }
+      });
+
+      /* this year's withdrawal need, escalated */
+      var wantNet = withdrawing ? p.wdAnnual * wdIdx : 0;
+      var gainFrac = corpus > 0 ? clamp(1 - basis / corpus, 0, 1) : 0;
+      var gu = grossUp(wantNet, gainFrac, p);
+      var grossYear = gu.gross;
+      yTax = gu.tax;
+
+      var sipM = sipMonthlyAt(p, y);
+      var wdM = grossYear / M;
+
+      for (var m = 0; m < M; m++) {
+        var g0 = corpus * grossRet;
+        var f0 = corpus * (grossRet - mr);
+        corpus += mr * corpus;
+        yGrowth += g0 - f0; yFee += f0;
+        if (sipM > 0) { corpus += sipM; basis += sipM; contributedCum += sipM; yContrib += sipM; }
+        if (wdM > 0) {
+          var take = Math.min(wdM, Math.max(0, corpus));
+          corpus -= take;
+          basis = Math.max(0, basis - take * (1 - gainFrac));
+          yGrossWd += take;
+        }
+        if (corpus <= 0) { corpus = 0; if (depletedYear === null) depletedYear = year; }
+      }
+      yNetWd = Math.max(0, yGrossWd - yTax);
+      withdrawnNetCum += yNetWd; taxCum += yTax; feeCum += yFee;
+
+      var annualExpense = p.expensesToday * expIdx;
+      var fiNumber = p.swr > 0 ? annualExpense / p.swr : Infinity;
+      var portfolioIncome = corpus * p.swr;
+
+      rows.push({
+        y: y, year: year, age: age,
+        infl: infl, inflIdx: inflIdx, expIdx: expIdx,
+        corpus: corpus, corpusReal: corpus / inflIdx,
+        openCorpus: openCorpus,
+        basis: basis, growthCum: Math.max(0, corpus - basis),
+        contributedCum: contributedCum,
+        contribYear: yContrib, growthYear: yGrowth, feeYear: yFee,
+        sipMonthly: sipM,
+        wdGross: yGrossWd, wdNet: yNetWd, tax: yTax,
+        wdGrossReal: yGrossWd / inflIdx,
+        annualExpense: annualExpense, annualExpenseReal: p.expensesToday,
+        fiNumber: fiNumber, fiNumberReal: fiNumber / inflIdx,
+        portfolioIncome: portfolioIncome, portfolioIncomeReal: portfolioIncome / inflIdx,
+        fiRatio: fiNumber > 0 && isFinite(fiNumber) ? corpus / fiNumber : 0,
+        purchasingPower: 1 / inflIdx,
+        nomRet: nomRet, realRet: (1 + netRet) / (1 + infl) - 1,
+        withdrawing: withdrawing
+      });
+
+      inflIdx *= (1 + infl);
+      expIdx *= (1 + pInfl);
+      wdIdx *= (1 + (p.wdStepMode === 'custom' ? p.wdStepPct : pInfl));
+    }
+
+    return { rows: rows, depletedYear: depletedYear, taxCum: taxCum, feeCum: feeCum, withdrawnNetCum: withdrawnNetCum };
+  }
+
+  /* ---- milestone extraction -------------------------------------------- */
+  function firstWhere(rows, fn) { for (var i = 0; i < rows.length; i++) if (fn(rows[i], i)) return rows[i]; return null; }
+
+  function milestones(p, sim) {
+    var rows = sim.rows, out = [];
+    var horizonEnd = rows[rows.length - 1];
+
+    function push(o) { out.push(o); }
+
+    // --- FI / Lean / Fat / Barista -------------------------------------
+    var defs = [
+      { key: 'lean', label: 'Lean FI', factor: p.leanFactor, note: 'Bare-bones expenses covered' },
+      { key: 'barista', label: 'Barista FI', factor: 1 - (p.baristaCover || 0), note: 'Part-time income covers the rest' },
+      { key: 'fi', label: 'Financial Independence', factor: 1, note: 'Full expenses covered at your SWR' },
+      { key: 'fat', label: 'Fat FI', factor: p.fatFactor, note: 'Comfortable, with headroom' }
+    ];
+    defs.forEach(function (d) {
+      if (!(d.factor > 0)) return;
+      var hit = firstWhere(rows, function (r) { return r.corpus >= r.fiNumber * d.factor; });
+      var ref = hit || horizonEnd;
+      push({
+        group: 'fi', key: d.key, label: d.label, note: d.note,
+        year: hit ? hit.year : null, age: hit ? hit.age : null,
+        yearsAway: hit ? hit.y : null, refAge: ref.age,
+        target: ref.fiNumber * d.factor,
+        targetReal: (ref.fiNumber * d.factor) / ref.inflIdx,
+        reached: !!hit
+      });
+    });
+
+    // --- Coast FI: stop contributing today, still hit FI by target age ---
+    var tIdx = rows.findIndex(function (r) { return r.age >= p.fiTargetAge; });
+    if (tIdx >= 0) {
+      var T = rows[tIdx];
+      var coast = firstWhere(rows, function (r) {
+        var n = T.y - r.y; if (n < 0) return false;
+        return r.corpus * Math.pow(1 + (p.retAccum - p.expenseRatio), n) >= T.fiNumber;
+      });
+      push({
+        group: 'fi', key: 'coast', label: 'Coast FI',
+        note: 'From here you could stop investing entirely and still hit FI at ' + p.fiTargetAge,
+        year: coast ? coast.year : null, age: coast ? coast.age : null,
+        yearsAway: coast ? coast.y : null,
+        target: coast ? coast.corpus : null, reached: !!coast
+      });
+    }
+
+    // --- round-number wealth markers ------------------------------------
+    (p.markers || []).forEach(function (mk) {
+      var nom = firstWhere(rows, function (r) { return r.corpus >= mk; });
+      var real = firstWhere(rows, function (r) { return r.corpusReal >= mk; });
+      push({
+        group: 'wealth', key: 'w' + mk, label: mk, amount: mk,
+        year: nom ? nom.year : null, age: nom ? nom.age : null, yearsAway: nom ? nom.y : null,
+        realYear: real ? real.year : null, realAge: real ? real.age : null,
+        reached: !!nom, realReached: !!real
+      });
+    });
+
+    // --- crossover: annual growth beats annual contributions -------------
+    var cross = firstWhere(rows, function (r) { return r.contribYear > 0 && r.growthYear > r.contribYear; });
+    push({
+      group: 'dynamic', key: 'crossover', label: 'Growth outruns contributions',
+      note: 'Your portfolio earns more in a year than you put in',
+      year: cross ? cross.year : null, age: cross ? cross.age : null, yearsAway: cross ? cross.y : null,
+      reached: !!cross, target: cross ? cross.growthYear : null
+    });
+
+    // --- crossover 2: portfolio income covers inflated expenses ----------
+    var inc = firstWhere(rows, function (r) { return r.portfolioIncome >= r.annualExpense; });
+    push({
+      group: 'dynamic', key: 'income', label: 'Portfolio income covers expenses',
+      note: 'At your SWR, the portfolio pays for the year',
+      year: inc ? inc.year : null, age: inc ? inc.age : null, yearsAway: inc ? inc.y : null, reached: !!inc
+    });
+
+    // --- growth equals capital -------------------------------------------
+    var eq = firstWhere(rows, function (r) { return r.basis > 0 && r.growthCum >= r.basis; });
+    push({
+      group: 'dynamic', key: 'growthEqCapital', label: 'Growth equals your capital',
+      note: 'Half the corpus is now money you never earned — the market made it',
+      year: eq ? eq.year : null, age: eq ? eq.age : null, yearsAway: eq ? eq.y : null,
+      target: eq ? eq.corpus : null, reached: !!eq
+    });
+
+    // --- real corpus peak -------------------------------------------------
+    var pk = rows.reduce(function (a, r) { return r.corpusReal > a.corpusReal ? r : a; }, rows[0]);
+    if (pk.y < rows.length - 1) {
+      push({
+        group: 'risk', key: 'realpeak', label: 'Purchasing power peaks',
+        note: 'After this the corpus keeps growing in rupees but shrinks in what it can buy',
+        year: pk.year, age: pk.age, yearsAway: pk.y, target: pk.corpus, targetReal: pk.corpusReal, reached: true
+      });
+    }
+
+    // --- depletion ------------------------------------------------------
+    if (sim.depletedYear) {
+      var dep = firstWhere(rows, function (r) { return r.year === sim.depletedYear; });
+      push({
+        group: 'risk', key: 'depleted', label: 'Corpus runs out',
+        note: 'Withdrawals outpace growth', year: sim.depletedYear,
+        age: dep ? dep.age : null, yearsAway: dep ? dep.y : null, reached: true, bad: true
+      });
+    }
+    return out;
+  }
+
+  /* ---- headline summary ------------------------------------------------ */
+  function summary(p, sim, ms) {
+    var rows = sim.rows, last = rows[rows.length - 1];
+    var fi = ms.find(function (m) { return m.key === 'fi'; });
+    var peakReal = rows.reduce(function (a, r) { return r.corpusReal > a.corpusReal ? r : a; }, rows[0]);
+    return {
+      fi: fi,
+      endCorpus: last.corpus, endCorpusReal: last.corpusReal,
+      endBasis: last.basis, endGrowth: last.growthCum,
+      contributedCum: last.contributedCum,
+      growthShare: last.corpus > 0 ? last.growthCum / last.corpus : 0,
+      taxCum: sim.taxCum, feeCum: sim.feeCum, withdrawnNetCum: sim.withdrawnNetCum,
+      purchasingPowerEnd: last.purchasingPower,
+      expenseEnd: last.annualExpense,
+      peakReal: peakReal,
+      depleted: sim.depletedYear
+    };
+  }
+
+  root.FIRE = { simulate: simulate, milestones: milestones, summary: summary, inflationAt: inflationAt, sipMonthlyAt: sipMonthlyAt, grossUp: grossUp };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function () {
+'use strict';
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+var F = window.FIRE;
+
+/* ---------------- storage (degrades to memory if blocked) --------------- */
+var Store = (function () {
+  var mem = {}, ok = false;
+  try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); ok = true; } catch (e) {}
+  return {
+    ok: ok,
+    get: function (k) { try { return ok ? localStorage.getItem(k) : mem[k]; } catch (e) { return mem[k]; } },
+    set: function (k, v) { try { ok ? localStorage.setItem(k, v) : (mem[k] = v); } catch (e) { mem[k] = v; } },
+    del: function (k) { try { ok ? localStorage.removeItem(k) : delete mem[k]; } catch (e) { delete mem[k]; } }
+  };
+})();
+var KEY = 'firelab.v1';
+
+/* ---------------- formatting ------------------------------------------- */
+var inr = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
+function fmtFull(v) { return '₹' + inr.format(Math.round(v || 0)); }
+function fmtShort(v) {
+  if (v == null || !isFinite(v)) return '—';
+  var s = v < 0 ? '−' : '', a = Math.abs(v);
+  if (a >= 1e7) return s + '₹' + (a / 1e7).toFixed(a >= 1e9 ? 0 : a >= 1e8 ? 1 : 2) + ' Cr';
+  if (a >= 1e5) return s + '₹' + (a / 1e5).toFixed(a >= 1e6 ? 1 : 2) + ' L';
+  if (a >= 1e3) return s + '₹' + (a / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'K';
+  return s + '₹' + Math.round(a);
+}
+function fmtShortBare(v) { return fmtShort(v).replace('₹', ''); }
+function pct(v, d) { return (v * 100).toFixed(d === undefined ? 1 : d) + '%'; }
+function words(v) {
+  var a = Math.abs(v);
+  if (a >= 1e7) return (a / 1e7).toFixed(2) + ' crore';
+  if (a >= 1e5) return (a / 1e5).toFixed(2) + ' lakh';
+  return inr.format(Math.round(a));
+}
+function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+
+/* ---------------- tiny SVG chart lib ------------------------------------ */
+var NS = 'http://www.w3.org/2000/svg';
+function el(t, a) { var e = document.createElementNS(NS, t); for (var k in a) if (a[k] != null) e.setAttribute(k, a[k]); return e; }
+function niceTicks(min, max, n) {
+  if (max === min) { max = min + 1; }
+  var span = max - min, step = Math.pow(10, Math.floor(Math.log10(span / n)));
+  var err = (span / n) / step;
+  if (err >= 7.5) step *= 10; else if (err >= 3.5) step *= 5; else if (err >= 1.5) step *= 2;
+  var t = [], s = Math.ceil(min / step) * step;
+  for (var v = s; v <= max + step * 0.001; v += step) t.push(+v.toFixed(10));
+  return t;
+}
+
+function drawChart(svg, cfg) {
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  var wrap = svg.parentNode;
+  var W = Math.max(280, wrap.clientWidth || 320);
+  var H = cfg.height || 240;
+  var padL = cfg.padL || 54, padR = 14, padT = cfg.padT || 16, padB = 30;
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.setAttribute('width', W); svg.setAttribute('height', H);
+  var n = cfg.x.length; if (!n) return;
+  var iw = W - padL - padR, ih = H - padT - padB;
+  var step = n > 1 ? iw / (n - 1) : 0;
+  var X = function (i) { return padL + i * step; };
+
+  /* --- domain --- */
+  var stacks = cfg.series.filter(function (s) { return s.type === 'stack'; });
+  var others = cfg.series.filter(function (s) { return s.type !== 'stack'; });
+  var lo = cfg.yMin != null ? cfg.yMin : 0, hi = -Infinity;
+  for (var i = 0; i < n; i++) {
+    var sum = 0; stacks.forEach(function (s) { sum += s.values[i] || 0; });
+    if (sum > hi) hi = sum;
+    others.forEach(function (s) { var v = s.values[i]; if (v != null && isFinite(v)) { if (v > hi) hi = v; if (cfg.yMin == null && v < lo) lo = v; } });
+  }
+  if (!isFinite(hi) || hi <= lo) hi = lo + 1;
+  var ticks, top, Y;
+  if (cfg.log) {
+    var minPos = Infinity;
+    cfg.series.forEach(function (s) { s.values.forEach(function (v) { if (v > 0 && v < minPos) minPos = v; }); });
+    if (!isFinite(minPos)) minPos = 1;
+    lo = Math.pow(10, Math.floor(Math.log10(minPos)));
+    top = Math.pow(10, Math.ceil(Math.log10(hi)));
+    ticks = [];
+    for (var e10 = Math.log10(lo); e10 <= Math.log10(top) + 0.001; e10++) {
+      [1, 3].forEach(function (mant) { var v = mant * Math.pow(10, e10); if (v >= lo && v <= top) ticks.push(v); });
+    }
+    if (ticks.length > 7) ticks = ticks.filter(function (t, i) { return i % 2 === 0; });
+    var L0 = Math.log10(lo), L1 = Math.log10(top);
+    Y = function (v) { var q = Math.log10(Math.max(lo, v || lo)); return padT + ih - ((q - L0) / (L1 - L0)) * ih; };
+  } else {
+    ticks = niceTicks(lo, hi, cfg.ticks || 4);
+    top = Math.max(hi, ticks[ticks.length - 1]);
+    Y = function (v) { return padT + ih - ((v - lo) / (top - lo)) * ih; };
+  }
+
+  var g = el('g');
+  /* --- grid + y labels --- */
+  ticks.forEach(function (t) {
+    g.appendChild(el('line', { x1: padL, x2: W - padR, y1: Y(t), y2: Y(t), stroke: css('--grid'), 'stroke-width': 1 }));
+    var lb = el('text', { x: padL - 7, y: Y(t) + 3.5, 'text-anchor': 'end', fill: css('--ink-3'), 'font-size': 10, 'font-family': 'var(--font)' });
+    lb.textContent = (cfg.yFmt || fmtShort)(t); g.appendChild(lb);
+  });
+  g.appendChild(el('line', { x1: padL, x2: W - padR, y1: Y(lo), y2: Y(lo), stroke: css('--axis'), 'stroke-width': 1 }));
+
+  /* --- x labels --- */
+  var every = Math.max(1, Math.ceil(n / (W < 380 ? 4 : 6)));
+  for (var j = 0; j < n; j += every) {
+    var tx = el('text', { x: X(j), y: H - 10, 'text-anchor': j === 0 ? 'start' : 'middle', fill: css('--ink-3'), 'font-size': 10, 'font-family': 'var(--font)' });
+    tx.textContent = cfg.xLabel(j); g.appendChild(tx);
+  }
+
+  /* --- stacked areas (2px surface gap between fills) --- */
+  if (stacks.length) {
+    var base = new Array(n).fill(0);
+    stacks.forEach(function (s, si) {
+      var dTop = [], dBot = [];
+      for (var i2 = 0; i2 < n; i2++) {
+        var b = base[i2], t2 = b + (s.values[i2] || 0);
+        dTop.push(X(i2) + ',' + Y(t2)); dBot.push(X(i2) + ',' + Y(b));
+        base[i2] = t2;
+      }
+      var p = el('path', { d: 'M' + dTop.join(' L') + ' L' + dBot.reverse().join(' L') + ' Z', fill: s.color, 'fill-opacity': s.opacity || 0.9, stroke: si > 0 ? css('--surface-1') : 'none', 'stroke-width': si > 0 ? 2 : 0 });
+      g.appendChild(p);
+    });
+  }
+
+  /* --- area fills + lines --- */
+  others.forEach(function (s) {
+    var pts = [], any = false;
+    for (var i3 = 0; i3 < n; i3++) { var v = s.values[i3]; if (v == null || !isFinite(v)) continue; pts.push(X(i3) + ',' + Y(v)); any = true; }
+    if (!any) return;
+    if (s.type === 'area') {
+      g.appendChild(el('path', { d: 'M' + pts.join(' L') + ' L' + X(n - 1) + ',' + Y(lo) + ' L' + X(0) + ',' + Y(lo) + ' Z', fill: s.fill || s.color, 'fill-opacity': s.opacity != null ? s.opacity : 0.16, stroke: 'none' }));
+    }
+    g.appendChild(el('polyline', {
+      points: pts.join(' '), fill: 'none', stroke: s.color, 'stroke-width': s.width || 2,
+      'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+      'stroke-dasharray': s.dash ? '5 4' : null
+    }));
+  });
+
+  /* --- reference line --- */
+  (cfg.refs || []).forEach(function (r) {
+    g.appendChild(el('line', { x1: padL, x2: W - padR, y1: Y(r.v), y2: Y(r.v), stroke: r.color || css('--ink-3'), 'stroke-width': 1.5, 'stroke-dasharray': '4 4', opacity: .8 }));
+    var t3 = el('text', { x: W - padR - 2, y: Y(r.v) - 5, 'text-anchor': 'end', fill: r.color || css('--ink-3'), 'font-size': 10, 'font-weight': 600, 'font-family': 'var(--font)' });
+    t3.textContent = r.label; g.appendChild(t3);
+  });
+
+  /* --- milestone markers --- */
+  (cfg.markers || []).forEach(function (mk, mi) {
+    if (mk.i == null || mk.i < 0 || mk.i >= n) return;
+    var x = X(mk.i);
+    g.appendChild(el('line', { x1: x, x2: x, y1: padT, y2: padT + ih, stroke: mk.color || css('--ink-3'), 'stroke-width': 1, opacity: .55 }));
+    var ly = padT + 9 + (mi % 2) * 15;
+    var lab = el('text', { x: Math.min(x + 5, W - padR - 2), y: ly, 'text-anchor': x > W - 90 ? 'end' : 'start', fill: mk.color || css('--ink-2'), 'font-size': 10, 'font-weight': 700, 'font-family': 'var(--font)' });
+    lab.textContent = mk.label; g.appendChild(lab);
+    if (x > W - 90) lab.setAttribute('x', Math.max(padL + 2, x - 5));
+    if (mk.dotV != null) g.appendChild(el('circle', { cx: x, cy: Y(mk.dotV), r: 4.5, fill: mk.color, stroke: css('--surface-1'), 'stroke-width': 2 }));
+  });
+
+  /* --- direct end labels --- */
+  (cfg.series || []).forEach(function (s) {
+    if (!s.endLabel) return;
+    var v = s.values[n - 1]; if (v == null || !isFinite(v)) return;
+    var t4 = el('text', { x: W - padR - 2, y: Math.max(padT + 10, Y(v) - 7), 'text-anchor': 'end', fill: s.color, 'font-size': 10.5, 'font-weight': 700, 'font-family': 'var(--font)' });
+    t4.textContent = (cfg.yFmt || fmtShort)(v); g.appendChild(t4);
+  });
+
+  svg.appendChild(g);
+
+  /* --- hover layer --- */
+  var hov = el('g', { opacity: 0 });
+  var cross = el('line', { y1: padT, y2: padT + ih, stroke: css('--ink-3'), 'stroke-width': 1 });
+  hov.appendChild(cross);
+  var dots = cfg.series.map(function (s) { var c = el('circle', { r: 4, fill: s.color, stroke: css('--surface-1'), 'stroke-width': 2 }); hov.appendChild(c); return c; });
+  svg.appendChild(hov);
+  var hit = el('rect', { x: 0, y: 0, width: W, height: H, fill: 'transparent' });
+  svg.appendChild(hit);
+
+  var tip = cfg.tip;
+  function move(ev) {
+    var r = svg.getBoundingClientRect();
+    var px = (ev.clientX - r.left) * (W / r.width);
+    var i4 = Math.round((px - padL) / (step || 1));
+    i4 = Math.max(0, Math.min(n - 1, i4));
+    hov.setAttribute('opacity', 1);
+    cross.setAttribute('x1', X(i4)); cross.setAttribute('x2', X(i4));
+    var stackBase = 0;
+    cfg.series.forEach(function (s, si) {
+      var v = s.values[i4], yv;
+      if (s.type === 'stack') { stackBase += (v || 0); yv = stackBase; } else yv = v;
+      if (yv == null || !isFinite(yv)) { dots[si].setAttribute('opacity', 0); return; }
+      dots[si].setAttribute('opacity', 1);
+      dots[si].setAttribute('cx', X(i4)); dots[si].setAttribute('cy', Y(yv));
+    });
+    if (tip) {
+      var html = '<div class="th">' + cfg.xTip(i4) + '</div>';
+      cfg.series.forEach(function (s) {
+        if (s.hideTip) return;
+        var v = s.values[i4];
+        html += '<div class="tr"><i class="swatch" style="background:' + s.color + '"></i>' + s.name + '<b>' + (v == null || !isFinite(v) ? '—' : (cfg.tipFmt || cfg.yFmt || fmtShort)(v)) + '</b></div>';
+      });
+      if (cfg.extraTip) html += cfg.extraTip(i4);
+      tip.innerHTML = html; tip.classList.add('on');
+      var tw = tip.offsetWidth, rx = X(i4) * (r.width / W);
+      tip.style.left = Math.max(4, Math.min(r.width - tw - 4, rx - tw / 2)) + 'px';
+      tip.style.top = '4px';
+    }
+  }
+  function leave() { hov.setAttribute('opacity', 0); if (tip) tip.classList.remove('on'); }
+  svg.addEventListener('pointermove', move);
+  svg.addEventListener('pointerdown', move);
+  svg.addEventListener('pointerleave', leave);
+  svg.addEventListener('pointercancel', leave);
+}
+
+function legend(node, series) {
+  node.innerHTML = series.map(function (s) {
+    return '<span><i class="' + (s.sq ? 'sq' : '') + '" style="background:' + s.color + (s.dash ? ';color:' + s.color : '') + '"></i>' + s.name + '</span>';
+  }).join('');
+}
+window.__viz = { drawChart: drawChart, legend: legend, fmtShort: fmtShort, fmtFull: fmtFull, pct: pct, words: words, css: css, Store: Store, KEY: KEY, inr: inr, fmtShortBare: fmtShortBare, F: F };
+})();
+</script>
+<script>
+(function () {
+'use strict';
+var V = window.__viz, F = V.F, Store = V.Store, KEY = V.KEY;
+var drawChart = V.drawChart, legend = V.legend, fmtShort = V.fmtShort, fmtFull = V.fmtFull, pct = V.pct, words = V.words, css = V.css;
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+/* ---------------- defaults ---------------- */
+var MARKERS = [
+  { cr: 0.5, label: '50 L' }, { cr: 1, label: '1 Cr' }, { cr: 2, label: '2 Cr' },
+  { cr: 5, label: '5 Cr' }, { cr: 10, label: '10 Cr' }, { cr: 25, label: '25 Cr' }, { cr: 50, label: '50 Cr' }
+];
+var DEFAULTS = {
+  seg: { sipStepMode: 'pct', inflMode: 'const', wdStepMode: 'inflation', taxRegime: 'equityLTCG' },
+  windfalls: [{ age: 45, amount: 2000000 }],
+  inflSegs: [{ age: 50, rate: 5 }],
+  markers: [1, 5, 10, 25]
+};
+var state = { seg: {}, windfalls: [], inflSegs: [], markers: [] };
+var view = { real: false, zoom: 'all', msf: 'all', tblReal: false, log: false };
+var LAST = null;
+
+/* ---------------- dynamic lists ---------------- */
+function rowHTML(a, b, ap, bp) {
+  return '<span class="wrap"><input class="inp" type="number" inputmode="numeric" data-k="' + a + '" placeholder="' + ap + '"></span>' +
+         '<span class="wrap"><input class="inp" type="number" inputmode="decimal" data-k="' + b + '" placeholder="' + bp + '"></span>' +
+         '<button class="del" type="button" title="Remove">×</button>';
+}
+function buildList(host, arr, keys, ph, onchange) {
+  host.innerHTML = '';
+  arr.forEach(function (item, idx) {
+    var d = document.createElement('div'); d.className = 'rowitem';
+    d.innerHTML = rowHTML(keys[0], keys[1], ph[0], ph[1]);
+    d.querySelector('[data-k="' + keys[0] + '"]').value = item[keys[0]];
+    d.querySelector('[data-k="' + keys[1] + '"]').value = item[keys[1]];
+    $$('input', d).forEach(function (inp) {
+      inp.addEventListener('input', function () { item[inp.dataset.k] = +inp.value || 0; onchange(); });
+    });
+    d.querySelector('.del').addEventListener('click', function () { arr.splice(idx, 1); buildList(host, arr, keys, ph, onchange); onchange(); });
+    host.appendChild(d);
+  });
+  if (!arr.length) host.innerHTML = '<p class="hint" style="margin:0">None added.</p>';
+}
+function buildChips() {
+  var host = $('#markerChips'); host.innerHTML = '';
+  MARKERS.forEach(function (m) {
+    var b = document.createElement('button');
+    b.className = 'pill'; b.type = 'button'; b.textContent = '₹' + m.label;
+    b.setAttribute('aria-pressed', state.markers.indexOf(m.cr) >= 0);
+    b.addEventListener('click', function () {
+      var i = state.markers.indexOf(m.cr);
+      if (i >= 0) state.markers.splice(i, 1); else state.markers.push(m.cr);
+      b.setAttribute('aria-pressed', state.markers.indexOf(m.cr) >= 0);
+      recompute();
+    });
+    host.appendChild(b);
+  });
+}
+
+/* ---------------- read / write UI ---------------- */
+function num(id) { var e = $('#' + id); return e ? (+e.value || 0) : 0; }
+function readUI() {
+  var s = { seg: {}, chk: {} };
+  $$('.inp[id]').forEach(function (e) { s[e.id] = +e.value || 0; });
+  $$('[data-seg]').forEach(function (g) {
+    var on = $('[aria-pressed="true"]', g);
+    s.seg[g.id] = on ? on.dataset.v : g.querySelector('button').dataset.v;
+  });
+  $$('.sw input[type=checkbox]').forEach(function (c) { s.chk[c.id] = c.checked; });
+  s.windfalls = state.windfalls; s.inflSegs = state.inflSegs; s.markers = state.markers;
+  return s;
+}
+function toParams(s) {
+  var years = Math.max(2, Math.round(s.projectToAge - s.currentAge) + 1);
+  return {
+    startYear: s.startYear, currentAge: s.currentAge, years: years,
+    inflMode: s.seg.inflMode, inflBase: s.inflBase / 100, inflDrift: s.inflDrift / 100,
+    inflMin: s.inflMin / 100, inflMax: s.inflMax / 100,
+    inflSegments: s.inflSegs.map(function (r) { return { from: r.age - s.currentAge, rate: r.rate / 100 }; }),
+    lifestylePremium: s.lifestylePremium / 100,
+    retAccum: s.retAccum / 100, retWithdraw: s.retWithdraw / 100, expenseRatio: s.expenseRatio / 100,
+    lumpSum: s.lumpSum,
+    sipMonthly: s.sipMonthly, sipStepMode: s.seg.sipStepMode, sipStepPct: s.sipStepPct / 100,
+    sipStepAmt: s.sipStepAmt, sipStepEvery: s.sipStepEvery, sipCap: s.sipCap,
+    sipStart: Math.max(0, s.sipStartAge - s.currentAge), sipStop: s.sipStopAge - s.currentAge,
+    windfalls: s.windfalls.map(function (w) { return { year: w.age - s.currentAge, amount: w.amount, today: true }; }),
+    wdAnnual: s.chk.wdEnabled ? s.wdAnnual : 0,
+    wdStart: s.chk.wdEnabled ? Math.max(0, s.wdStartAge - s.currentAge) : 1e9,
+    wdStop: s.wdStopAge - s.currentAge,
+    wdStepMode: s.seg.wdStepMode, wdStepPct: s.wdStepPct / 100,
+    taxOn: s.chk.taxOn, taxRegime: s.seg.taxRegime,
+    ltcgRate: s.ltcgRate / 100, ltcgExemption: s.ltcgExemption, slabRate: s.slabRate / 100,
+    expensesToday: s.expensesToday, swr: s.swr / 100,
+    leanFactor: s.leanFactor / 100, fatFactor: s.fatFactor / 100, baristaCover: s.baristaCover / 100,
+    fiTargetAge: s.fiTargetAge,
+    markers: s.markers.slice().sort(function (a, b) { return a - b; }).map(function (c) { return c * 1e7; })
+  };
+}
+function applyConditionals(s) {
+  $$('[data-when]').forEach(function (e) {
+    var p = e.dataset.when.split('='), k = p[0], v = p[1], on;
+    if (s.seg[k] !== undefined) on = s.seg[k] === v;
+    else if (s.chk[k] !== undefined) on = s.chk[k] === (v === '1');
+    else on = true;
+    e.style.display = on ? '' : 'none';
+  });
+}
+
+/* ---------------- persistence ---------------- */
+function save() {
+  var d = { v: 1, fields: {}, seg: {}, chk: {}, windfalls: state.windfalls, inflSegs: state.inflSegs, markers: state.markers, view: view, theme: document.documentElement.dataset.theme };
+  $$('.inp[id]').forEach(function (e) { d.fields[e.id] = e.value; });
+  $$('[data-seg]').forEach(function (g) { var on = $('[aria-pressed="true"]', g); d.seg[g.id] = on ? on.dataset.v : null; });
+  $$('.sw input[type=checkbox]').forEach(function (c) { d.chk[c.id] = c.checked; });
+  Store.set(KEY, JSON.stringify(d));
+}
+function load() {
+  var raw = Store.get(KEY);
+  state.windfalls = DEFAULTS.windfalls.map(function (o) { return { age: o.age, amount: o.amount }; });
+  state.inflSegs = DEFAULTS.inflSegs.map(function (o) { return { age: o.age, rate: o.rate }; });
+  state.markers = DEFAULTS.markers.slice();
+  if (!raw) return false;
+  try {
+    var d = JSON.parse(raw);
+    Object.keys(d.fields || {}).forEach(function (k) { var e = $('#' + k); if (e) e.value = d.fields[k]; });
+    Object.keys(d.seg || {}).forEach(function (k) {
+      var g = $('#' + k); if (!g || !d.seg[k]) return;
+      $$('button', g).forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.v === d.seg[k]); });
+    });
+    Object.keys(d.chk || {}).forEach(function (k) { var e = $('#' + k); if (e) e.checked = !!d.chk[k]; });
+    if (d.windfalls) state.windfalls = d.windfalls;
+    if (d.inflSegs) state.inflSegs = d.inflSegs;
+    if (d.markers) state.markers = d.markers;
+    if (d.view) { view.real = !!d.view.real; view.zoom = d.view.zoom || 'all'; view.tblReal = !!d.view.tblReal; view.log = !!d.view.log; }
+    if (d.theme) document.documentElement.dataset.theme = d.theme;
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ---------------- hints ---------------- */
+function hints(s, p, sim) {
+  $('#lumpSumWords').textContent = s.lumpSum ? '≈ ' + words(s.lumpSum) + ' rupees' : 'Starting from zero.';
+  $('#expWords').textContent = '≈ ' + words(s.expensesToday) + ' a year, or ' + fmtShort(s.expensesToday / 12) + ' a month, today.';
+  var last = sim.rows[sim.rows.length - 1];
+  var sipEnd = F.sipMonthlyAt(p, Math.min(p.sipStop, p.years - 1));
+  $('#sipPreview').innerHTML = s.sipMonthly
+    ? 'Year 1 you invest <b>' + fmtShort(s.sipMonthly) + '</b>/mo. By age ' + Math.min(s.sipStopAge, s.projectToAge) + ' that is <b>' + fmtShort(sipEnd) + '</b>/mo — in today\'s money only ' + fmtShort(sipEnd / (sim.rows[Math.min(p.sipStop, p.years - 1)] || last).inflIdx) + '/mo.'
+    : 'No monthly investment set.';
+  var i10 = sim.rows[Math.min(10, sim.rows.length - 1)], iN = last;
+  $('#inflPreview').innerHTML = 'Inflation is <b>' + pct(sim.rows[0].infl) + '</b> now and <b>' + pct(iN.infl) + '</b> at the end. Over ' + sim.rows.length + ' years prices multiply <b>' + iN.inflIdx.toFixed(1) + '×</b> — ' + fmtShort(100000) + ' of spending becomes ' + fmtShort(100000 * iN.inflIdx) + '.';
+  var rr = (1 + (p.retAccum - p.expenseRatio)) / (1 + p.inflBase) - 1;
+  $('#realRetPreview').innerHTML = 'After fees you earn <b>' + pct(p.retAccum - p.expenseRatio) + '</b> nominal — a <b>' + pct(rr) + '</b> real return at ' + pct(p.inflBase) + ' inflation. That real number is the one that actually compounds your lifestyle.';
+  $('#swrWords').textContent = 'FI number = ' + (100 / Math.max(0.1, s.swr)).toFixed(0) + '× your annual expenses.';
+  if (s.chk.wdEnabled) {
+    var w0 = sim.rows[Math.min(p.wdStart, sim.rows.length - 1)];
+    var wl = sim.rows.filter(function (r) { return r.withdrawing; });
+    var wend = wl.length ? wl[wl.length - 1] : w0;
+    $('#wdPreview').innerHTML = 'First withdrawal year you take <b>' + fmtShort(w0.wdGross) + '</b> gross (' + fmtShort(w0.wdNet) + ' after tax). By age ' + wend.age + ' the same lifestyle costs <b>' + fmtShort(wend.wdGross) + '</b> a year.';
+  }
+}
+
+/* ---------------- view helpers ---------------- */
+function zoomRows(rows, ms) {
+  if (view.zoom === 'fi') {
+    var fi = ms.find(function (m) { return m.key === 'fi'; });
+    var end = fi && fi.reached ? Math.min(rows.length, fi.yearsAway + 3) : rows.length;
+    return rows.slice(0, Math.max(6, end));
+  }
+  if (view.zoom === '20') return rows.slice(0, Math.min(rows.length, 21));
+  return rows;
+}
+function pick(r, nomKey, realKey) { return view.real ? r[realKey] : r[nomKey]; }
+
+/* ---------------- charts ---------------- */
+function renderCharts(p, sim, ms, sum) {
+  var rows = zoomRows(sim.rows, ms), n = rows.length;
+  var off = rows[0].y;
+  var xLabel = function (i) { return "'" + String(rows[i].year).slice(2); };
+  var xTip = function (i) { return rows[i].year + '  ·  age ' + rows[i].age; };
+  var C1 = css('--s1'), C2 = css('--s2'), C3 = css('--s3');
+  var fi = ms.find(function (m) { return m.key === 'fi'; });
+  var fiI = fi && fi.reached ? fi.yearsAway - off : null;
+
+  /* hero */
+  var hero = $('#hero');
+  if (fi && fi.reached) {
+    hero.className = 'hero';
+    hero.innerHTML = '<div class="kicker">Financial independence</div>' +
+      '<div class="fig">age ' + fi.age + ' <span class="u">· ' + fi.year + '</span></div>' +
+      '<div class="cap">That is <b>' + fi.yearsAway + ' years</b> away. You will need <b>' + fmtShort(fi.target) + '</b> then — worth <b>' + fmtShort(fi.targetReal) + '</b> in today\'s money.</div>';
+  } else {
+    hero.className = 'hero miss';
+    var lastR = sim.rows[sim.rows.length - 1];
+    hero.innerHTML = '<div class="kicker">Financial independence</div>' +
+      '<div class="fig">not by ' + lastR.age + '</div>' +
+      '<div class="cap">At age ' + lastR.age + ' you are at <b>' + pct(lastR.fiRatio, 0) + '</b> of the FI number. Short by <b>' + fmtShort(Math.max(0, lastR.fiNumber - lastR.corpus)) + '</b>. Try a higher step-up, a later date, or lower expenses.</div>';
+  }
+
+  if (sum.depleted) {
+    hero.innerHTML += '<div style="margin-top:12px;padding:9px 11px;border-radius:11px;background:rgba(208,59,59,.10);border:1px solid rgba(208,59,59,.25);font-size:12.5px;color:var(--ink-1);position:relative">' +
+      '<b style="color:var(--crit)">⚠ The corpus runs out in ' + sum.depleted + '</b> — withdrawals outpace what the portfolio earns. Lower the withdrawal, raise the SWR-implied corpus, or push the start date.</div>';
+  }
+
+  /* tiles */
+  var lastAll = sim.rows[sim.rows.length - 1];
+  var peak = sim.rows.reduce(function (a, r) { return r.corpus > a.corpus ? r : a; }, sim.rows[0]);
+  var fiNum = fi && fi.reached ? (view.real ? fi.targetReal : fi.target) : (view.real ? lastAll.fiNumberReal : lastAll.fiNumber);
+  var peakShare = peak.corpus > 0 ? peak.growthCum / peak.corpus : 0;
+  var tiles = [
+    { t: 'FI number', v: fmtShort(fiNum), d: view.real ? "in today's ₹" : 'nominal, at FI' },
+    { t: 'Peak corpus', v: fmtShort(view.real ? peak.corpusReal : peak.corpus), d: 'at age ' + peak.age + (view.real ? '' : ' · ' + fmtShort(peak.corpusReal) + " today's ₹") },
+    { t: 'Made by the market', v: pct(peakShare, 0), d: fmtShort(view.real ? peak.growthCum / peak.inflIdx : peak.growthCum) + ' of the peak corpus' },
+    { t: 'Lifetime tax + fees', v: fmtShort(sum.taxCum + sum.feeCum), d: fmtShort(sum.taxCum) + ' tax · ' + fmtShort(sum.feeCum) + ' fees' }
+  ];
+  $('#tiles').innerHTML = tiles.map(function (x) {
+    return '<div class="tile"><div class="t">' + x.t + '</div><div class="v">' + x.v + '</div><div class="d">' + x.d + '</div></div>';
+  }).join('');
+
+  /* --- C1 wealth (always both) --- */
+  var sW = [
+    { name: 'Nominal corpus', color: C1, type: 'area', values: rows.map(function (r) { return r.corpus; }), endLabel: true },
+    { name: "Worth in today's ₹", color: C3, type: 'line', values: rows.map(function (r) { return r.corpusReal; }), endLabel: true }
+  ];
+  legend($('#lg-wealth'), sW);
+  var mks = [];
+  if (fiI != null && fiI >= 0 && fiI < n) mks.push({ i: fiI, label: 'FI', color: C1, dotV: rows[fiI].corpus });
+  var wd0 = rows.findIndex(function (r) { return r.withdrawing; });
+  if (wd0 >= 0) mks.push({ i: wd0, label: 'Withdrawals start', color: css('--ink-3') });
+  drawChart($('#c-wealth'), {
+    x: rows, xLabel: xLabel, xTip: xTip, series: sW, markers: mks, height: 250, tip: $('#t-wealth'), log: view.log,
+    extraTip: function (i) { return '<div class="tr" style="border-top:1px solid var(--hair);margin-top:5px;padding-top:5px">Prices ×<b>' + rows[i].inflIdx.toFixed(2) + '</b></div>'; }
+  });
+  miniTable('tb-wealth', ['Year', 'Age', 'Corpus', "Today's ₹", 'Prices ×'], rows.map(function (r) {
+    return [r.year, r.age, fmtShort(r.corpus), fmtShort(r.corpusReal), r.inflIdx.toFixed(2)];
+  }));
+
+  /* --- C2 build --- */
+  var div = view.real ? function (r) { return r.inflIdx; } : function () { return 1; };
+  var sB = [
+    { name: 'Capital you put in', color: C3, type: 'stack', sq: true, values: rows.map(function (r) { return r.basis / div(r); }) },
+    { name: 'Compounded growth', color: C1, type: 'stack', sq: true, values: rows.map(function (r) { return r.growthCum / div(r); }) }
+  ];
+  legend($('#lg-build'), sB);
+  var xover = ms.find(function (m) { return m.key === 'crossover'; });
+  var flipI = rows.findIndex(function (r) { return r.growthCum > r.basis; });
+  drawChart($('#c-build'), {
+    x: rows, xLabel: xLabel, xTip: xTip, series: sB, height: 230, tip: $('#t-build'),
+    markers: flipI >= 0 ? [{ i: flipI, label: 'growth > capital', color: C1 }] : []
+  });
+  miniTable('tb-build', ['Year', 'Capital in', 'Growth', 'Growth share'], rows.map(function (r) {
+    return [r.year, fmtShort(r.basis / div(r)), fmtShort(r.growthCum / div(r)), r.corpus > 0 ? pct(r.growthCum / r.corpus, 0) : '—'];
+  }));
+
+  /* --- C3 flows --- */
+  var sF = [
+    { name: 'You added', color: C3, type: 'area', opacity: .22, values: rows.map(function (r) { return r.contribYear / div(r); }) },
+    { name: 'Portfolio earned', color: C1, type: 'line', values: rows.map(function (r) { return r.growthYear / div(r); }), endLabel: true }
+  ];
+  legend($('#lg-flows'), sF);
+  drawChart($('#c-flows'), {
+    x: rows, xLabel: xLabel, xTip: xTip, series: sF, height: 220, tip: $('#t-flows'),
+    markers: (xover && xover.reached && xover.yearsAway - off >= 0 && xover.yearsAway - off < n) ? [{ i: xover.yearsAway - off, label: 'growth overtakes you', color: C1 }] : []
+  });
+  miniTable('tb-flows', ['Year', 'SIP/mo', 'Added', 'Earned'], rows.map(function (r) {
+    return [r.year, fmtShort(r.sipMonthly / div(r)), fmtShort(r.contribYear / div(r)), fmtShort(r.growthYear / div(r))];
+  }));
+
+  /* --- C4 gap --- */
+  var sG = [
+    { name: 'Annual expenses', color: C2, type: 'line', values: rows.map(function (r) { return r.annualExpense / div(r); }), endLabel: true },
+    { name: 'Portfolio can pay (' + pct(p.swr) + ')', color: C1, type: 'line', values: rows.map(function (r) { return r.portfolioIncome / div(r); }), endLabel: true }
+  ];
+  legend($('#lg-gap'), sG);
+  drawChart($('#c-gap'), {
+    x: rows, xLabel: xLabel, xTip: xTip, series: sG, height: 230, tip: $('#t-gap'), log: view.log,
+    markers: (fiI != null && fiI >= 0 && fiI < n) ? [{ i: fiI, label: 'they cross — FI', color: C1 }] : []
+  });
+  miniTable('tb-gap', ['Year', 'Expenses', 'Portfolio pays', 'Covered'], rows.map(function (r) {
+    return [r.year, fmtShort(r.annualExpense / div(r)), fmtShort(r.portfolioIncome / div(r)), pct(Math.min(4, r.portfolioIncome / Math.max(1, r.annualExpense)), 0)];
+  }));
+
+  /* --- C5 progress --- */
+  drawChart($('#c-prog'), {
+    x: rows, xLabel: xLabel, xTip: xTip, height: 190, tip: $('#t-prog'), padL: 44,
+    yFmt: function (v) { return Math.round(v * 100) + '%'; },
+    series: [{ name: 'Share of FI number', color: C1, type: 'area', opacity: .18, values: rows.map(function (r) { return Math.min(3, r.fiRatio); }) }],
+    refs: [{ v: 1, label: 'FI', color: css('--good-ink') }],
+    markers: (fiI != null && fiI >= 0 && fiI < n) ? [{ i: fiI, label: 'FI', color: C1 }] : []
+  });
+
+  /* --- C6 purchasing power --- */
+  drawChart($('#c-power'), {
+    x: rows, xLabel: xLabel, xTip: xTip, height: 180, tip: $('#t-power'), padL: 44,
+    yFmt: function (v) { return '₹' + v.toFixed(0); },
+    tipFmt: function (v) { return '₹' + v.toFixed(1); },
+    series: [{ name: 'What ₹100 buys', color: C2, type: 'area', opacity: .18, values: rows.map(function (r) { return 100 * r.purchasingPower; }), endLabel: true }]
+  });
+
+  renderSensitivity(p, sim, ms);
+}
+
+function miniTable(id, head, body) {
+  var h = '<table><thead><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>';
+  h += body.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('');
+  $('#' + id).innerHTML = h + '</tbody></table>';
+}
+
+/* ---------------- sensitivity ---------------- */
+function fiAge(p) {
+  var sim = F.simulate(p), ms = F.milestones(p, sim);
+  var fi = ms.find(function (m) { return m.key === 'fi'; });
+  return fi && fi.reached ? fi.age : null;
+}
+function renderSensitivity(p, sim, ms) {
+  var base = fiAge(p);
+  var cases = [
+    { l: 'Returns 2pp lower', m: function (q) { q.retAccum -= 0.02; q.retWithdraw -= 0.02; } },
+    { l: 'Returns 2pp higher', m: function (q) { q.retAccum += 0.02; q.retWithdraw += 0.02; } },
+    { l: 'Inflation 2pp higher', m: function (q) { q.inflBase += 0.02; } },
+    { l: 'Inflation 2pp lower', m: function (q) { q.inflBase = Math.max(0, q.inflBase - 0.02); } },
+    { l: 'SIP step-up +5pp', m: function (q) { q.sipStepPct += 0.05; } },
+    { l: 'No SIP step-up', m: function (q) { q.sipStepPct = 0; q.sipStepAmt = 0; } },
+    { l: 'Spend 20% less', m: function (q) { q.expensesToday *= 0.8; q.wdAnnual *= 0.8; } },
+    { l: 'SWR 3% not ' + (p.swr * 100).toFixed(1) + '%', m: function (q) { q.swr = 0.03; } }
+  ];
+  var out = cases.map(function (c) {
+    var q = JSON.parse(JSON.stringify(p)); c.m(q);
+    var a = fiAge(q);
+    return { l: c.l, age: a, d: (a != null && base != null) ? a - base : null };
+  });
+  var maxD = Math.max(3, Math.max.apply(null, out.map(function (o) { return Math.abs(o.d || 0); })));
+  var html = '<div style="font-size:12px;color:var(--ink-3);margin-bottom:10px">Baseline FI age: <b style="color:var(--ink-1)">' + (base != null ? base : 'not reached') + '</b></div>';
+  out.forEach(function (o) {
+    var d = o.d, w = d == null ? 0 : Math.abs(d) / maxD * 50;
+    var good = d != null && d < 0;
+    var col = d == null ? css('--ink-3') : (good ? css('--good-ink') : css('--s2'));
+    html += '<div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--hair)">' +
+      '<div style="flex:1;font-size:12.5px;color:var(--ink-2)">' + o.l + '</div>' +
+      '<div style="width:104px;height:12px;position:relative;flex:none">' +
+        '<div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--axis)"></div>' +
+        (d == null ? '' : '<div style="position:absolute;top:2px;height:8px;border-radius:3px;background:' + col + ';' + (good ? 'right:50%;' : 'left:50%;') + 'width:' + w + '%"></div>') +
+      '</div>' +
+      '<div style="width:74px;text-align:right;font-size:12.5px;font-weight:660;font-variant-numeric:tabular-nums;color:' + col + '">' +
+        (o.age == null ? 'never' : o.age + (d ? ' (' + (d > 0 ? '+' : '−') + Math.abs(d) + 'y)' : ' (same)')) +
+      '</div></div>';
+  });
+  $('#sens').innerHTML = html;
+}
+
+/* ---------------- milestones ---------------- */
+function renderMilestones(p, sim, ms) {
+  var host = $('#msList'), tl = $('#timeline');
+  var ico = { fi: '◎', wealth: '₹', dynamic: '⚡', risk: '!' };
+  var tone = { fi: ['var(--s1-soft)', 'var(--s1)'], wealth: ['var(--s3-soft)', 'var(--s3)'], dynamic: ['var(--s2-soft)', 'var(--s2)'], risk: ['rgba(208,59,59,.12)', 'var(--crit)'] };
+  var list = ms.filter(function (m) { return view.msf === 'all' || m.group === view.msf || (view.msf === 'dynamic' && m.group === 'risk'); })
+    .slice().sort(function (a, b) {
+      if (a.reached !== b.reached) return a.reached ? -1 : 1;
+      return (a.year || 9999) - (b.year || 9999);
+    });
+
+  host.innerHTML = list.map(function (m) {
+    var t = tone[m.group] || tone.dynamic;
+    var name = m.group === 'wealth' ? 'Corpus reaches ₹' + (m.amount >= 1e7 ? (m.amount / 1e7) + ' Cr' : (m.amount / 1e5) + ' L') : m.label;
+    var when = m.reached
+      ? '<div class="yr">' + m.year + '</div><div class="ag">age ' + m.age + ' · ' + (m.yearsAway === 0 ? 'this year' : 'in ' + m.yearsAway + 'y') + '</div>'
+      : '<div class="yr">not in range</div>';
+    var extra = '';
+    if (m.group === 'wealth') {
+      extra = m.realReached
+        ? '<div class="amt">In today\'s purchasing power: <b>' + m.realYear + '</b> (age ' + m.realAge + ')' + (m.reached ? ' — ' + (m.realYear - m.year) + ' years later' : '') + '</div>'
+        : '<div class="amt">Never worth that much in today\'s money within your horizon.</div>';
+    } else if (m.target != null && isFinite(m.target)) {
+      extra = '<div class="amt">Target corpus <b>' + fmtShort(m.target) + '</b>' + (m.targetReal ? ' · ' + fmtShort(m.targetReal) + " in today's ₹" : '') +
+        (!m.reached && m.refAge ? ' <span style="color:var(--ink-3)">(the target at age ' + m.refAge + ')</span>' : '') + '</div>';
+    }
+    return '<div class="ms' + (m.reached ? '' : ' no') + '">' +
+      '<div class="badge" style="background:' + t[0] + ';color:' + t[1] + '">' + (ico[m.group] || '•') + '</div>' +
+      '<div style="flex:1"><div class="nm">' + name + '</div>' + (m.note ? '<div class="nt">' + m.note + '</div>' : '') + extra + '</div>' +
+      '<div class="when">' + when + '</div></div>';
+  }).join('') || '<div class="note">No milestones in this filter.</div>';
+
+  var reached = ms.filter(function (m) { return m.reached && m.year; }).sort(function (a, b) { return a.year - b.year; });
+  tl.innerHTML = reached.map(function (m) {
+    var name = m.group === 'wealth' ? '₹' + (m.amount >= 1e7 ? (m.amount / 1e7) + ' Cr' : (m.amount / 1e5) + ' L') : m.label;
+    return '<div class="tl-item' + (m.bad ? ' bad' : '') + '"><div class="a">' + name + '</div><div class="b">' + m.year + ' · age ' + m.age + ' · in ' + m.yearsAway + ' years</div></div>';
+  }).join('') || '<div class="tl-item dim"><div class="a">Nothing reached in this horizon</div></div>';
+}
+
+/* ---------------- full table ---------------- */
+function renderTable(p, sim) {
+  var real = view.tblReal;
+  var head = ['Year', 'Age', 'Infl', 'SIP/mo', 'Added', 'Earned', 'Withdrawn', 'Tax', 'Corpus', 'FI target', '% of FI'];
+  var h = '<table><thead><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>';
+  sim.rows.forEach(function (r) {
+    var d = real ? r.inflIdx : 1;
+    var isFi = r.corpus >= r.fiNumber;
+    h += '<tr' + (isFi ? ' class="fi"' : '') + '>' +
+      '<td>' + r.year + '</td><td>' + r.age + '</td><td>' + pct(r.infl) + '</td>' +
+      '<td>' + fmtShort(r.sipMonthly / d) + '</td><td>' + fmtShort(r.contribYear / d) + '</td><td>' + fmtShort(r.growthYear / d) + '</td>' +
+      '<td>' + (r.wdGross ? fmtShort(r.wdGross / d) : '—') + '</td><td>' + (r.tax ? fmtShort(r.tax / d) : '—') + '</td>' +
+      '<td>' + fmtShort(r.corpus / d) + '</td><td>' + fmtShort(r.fiNumber / d) + '</td><td>' + pct(r.fiRatio, 0) + '</td></tr>';
+  });
+  $('#fullTable').innerHTML = h + '</tbody></table>';
+}
+function csv(sim) {
+  var head = ['year', 'age', 'inflation', 'sip_monthly', 'added', 'earned', 'fees', 'withdrawn_gross', 'tax', 'withdrawn_net', 'corpus', 'corpus_today', 'cost_basis', 'growth', 'annual_expense', 'fi_number', 'fi_ratio'];
+  var lines = [head.join(',')];
+  sim.rows.forEach(function (r) {
+    lines.push([r.year, r.age, (r.infl * 100).toFixed(3), r.sipMonthly, r.contribYear, r.growthYear, r.feeYear, r.wdGross, r.tax, r.wdNet, r.corpus, r.corpusReal, r.basis, r.growthCum, r.annualExpense, r.fiNumber, r.fiRatio].map(function (v) { return typeof v === 'number' ? Math.round(v * 100) / 100 : v; }).join(','));
+  });
+  return lines.join('\n');
+}
+
+/* ---------------- orchestrate ---------------- */
+var tmr = null;
+function recompute() {
+  clearTimeout(tmr);
+  tmr = setTimeout(function () {
+    var s = readUI();
+    applyConditionals(s);
+    var p = toParams(s);
+    var sim = F.simulate(p);
+    var ms = F.milestones(p, sim);
+    var sum = F.summary(p, sim, ms);
+    LAST = { s: s, p: p, sim: sim, ms: ms, sum: sum };
+    hints(s, p, sim);
+    renderMilestones(p, sim, ms);
+    renderTable(p, sim);
+    if ($('#pg-charts').classList.contains('on')) renderCharts(p, sim, ms, sum);
+    save();
+  }, 90);
+}
+
+/* ---------------- wiring ---------------- */
+function toast(msg) { var t = $('#toast'); t.textContent = msg; t.classList.add('on'); setTimeout(function () { t.classList.remove('on'); }, 1700); }
+
+$$('[data-sect] .card-h').forEach(function (h) {
+  h.addEventListener('click', function () { h.parentNode.classList.toggle('open'); });
+});
+$$('[data-seg]').forEach(function (g) {
+  g.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    $$('button', g).forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
+    recompute();
+  });
+});
+document.addEventListener('input', function (e) { if (e.target.classList.contains('inp') && e.target.id) recompute(); });
+$$('.sw input[type=checkbox]').forEach(function (c) { c.addEventListener('change', recompute); });
+
+$('#addWindfall').addEventListener('click', function () {
+  state.windfalls.push({ age: (+$('#currentAge').value || 35) + 10, amount: 1000000 });
+  buildList($('#windfallList'), state.windfalls, ['age', 'amount'], ['Age', 'Amount ₹'], recompute); recompute();
+});
+$('#addInflSeg').addEventListener('click', function () {
+  state.inflSegs.push({ age: (+$('#currentAge').value || 35) + 10, rate: 5 });
+  buildList($('#inflSegList'), state.inflSegs, ['age', 'rate'], ['From age', 'Rate %'], recompute); recompute();
+});
+$('#matchExp').addEventListener('click', function () { $('#wdAnnual').value = $('#expensesToday').value; recompute(); toast('Matched to expenses'); });
+
+/* tabs */
+$$('.tabbar button').forEach(function (b) {
+  b.addEventListener('click', function () {
+    $$('.tabbar button').forEach(function (x) { x.setAttribute('aria-selected', x === b); });
+    $$('.tabpage').forEach(function (p) { p.classList.remove('on'); });
+    $('#pg-' + b.dataset.tab).classList.add('on');
+    window.scrollTo(0, 0);
+    if (b.dataset.tab === 'charts' && LAST) renderCharts(LAST.p, LAST.sim, LAST.ms, LAST.sum);
+  });
+});
+/* filters */
+function setReal(v) {
+  view.real = v;
+  $('#fNominal').setAttribute('aria-pressed', !v); $('#fReal').setAttribute('aria-pressed', v);
+  if (LAST) renderCharts(LAST.p, LAST.sim, LAST.ms, LAST.sum); save();
+}
+$('#fNominal').addEventListener('click', function () { setReal(false); });
+$('#fLog').addEventListener('click', function () {
+  view.log = !view.log; $('#fLog').setAttribute('aria-pressed', view.log);
+  if (LAST) renderCharts(LAST.p, LAST.sim, LAST.ms, LAST.sum); save();
+});
+$('#fReal').addEventListener('click', function () { setReal(true); });
+$$('[data-zoom]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    view.zoom = b.dataset.zoom;
+    $$('[data-zoom]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
+    if (LAST) renderCharts(LAST.p, LAST.sim, LAST.ms, LAST.sum); save();
+  });
+});
+$$('[data-msf]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    view.msf = b.dataset.msf;
+    $$('[data-msf]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
+    if (LAST) renderMilestones(LAST.p, LAST.sim, LAST.ms);
+  });
+});
+$('#tblReal').addEventListener('click', function () {
+  view.tblReal = !view.tblReal;
+  $('#tblReal').setAttribute('aria-pressed', view.tblReal);
+  $('#tblReal').textContent = view.tblReal ? "Showing today's ₹" : "Show today's ₹";
+  if (LAST) renderTable(LAST.p, LAST.sim); save();
+});
+$('#csvBtn').addEventListener('click', function () {
+  if (!LAST) return;
+  var blob = new Blob([csv(LAST.sim)], { type: 'text/csv' });
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'fire-lab-projection.csv'; a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  toast('CSV downloaded');
+});
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-tbl]'); if (!b) return;
+  var t = $('#' + b.dataset.tbl); t.classList.toggle('on');
+  b.textContent = t.classList.contains('on') ? 'Hide numbers' : 'Show numbers';
+});
+/* theme */
+$('#themeBtn').addEventListener('click', function () {
+  var cur = document.documentElement.dataset.theme || 'auto';
+  var next = cur === 'auto' ? 'light' : cur === 'light' ? 'dark' : 'auto';
+  document.documentElement.dataset.theme = next;
+  toast('Theme: ' + next);
+  save();
+  if (LAST && $('#pg-charts').classList.contains('on')) setTimeout(function () { renderCharts(LAST.p, LAST.sim, LAST.ms, LAST.sum); }, 30);
+});
+$('#resetBtn').addEventListener('click', function () {
+  if (!confirm('Reset every input back to the defaults?')) return;
+  Store.del(KEY); location.reload();
+});
+/* install */
+var deferred = null;
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; $('#installBtn').hidden = false; });
+$('#installBtn').addEventListener('click', function () {
+  if (!deferred) return; deferred.prompt(); deferred = null; $('#installBtn').hidden = true;
+});
+if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+  window.addEventListener('load', function () { navigator.serviceWorker.register('./sw.js').catch(function () {}); });
+}
+var rt = null;
+window.addEventListener('resize', function () {
+  clearTimeout(rt);
+  rt = setTimeout(function () { if (LAST && $('#pg-charts').classList.contains('on')) renderCharts(LAST.p, LAST.sim, LAST.ms, LAST.sum); }, 180);
+});
+
+/* ---------------- boot ---------------- */
+var had = load();
+buildList($('#windfallList'), state.windfalls, ['age', 'amount'], ['Age', 'Amount ₹'], recompute);
+buildList($('#inflSegList'), state.inflSegs, ['age', 'rate'], ['From age', 'Rate %'], recompute);
+buildChips();
+$('#fNominal').setAttribute('aria-pressed', !view.real);
+$('#fReal').setAttribute('aria-pressed', view.real);
+$('#fLog').setAttribute('aria-pressed', view.log);
+$$('[data-zoom]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.zoom === view.zoom); });
+$('#tblReal').setAttribute('aria-pressed', view.tblReal);
+if (view.tblReal) $('#tblReal').textContent = "Showing today's ₹";
+recompute();
+if (!Store.ok) {
+  setTimeout(function () { toast('Storage blocked here — inputs kept for this session only'); }, 900);
+}
+})();
+</script>
+</body>
+</html>

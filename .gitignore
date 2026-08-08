@@ -1,0 +1,11 @@
+# WSL / Windows download metadata
+*:Zone.Identifier
+
+# OS cruft
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
