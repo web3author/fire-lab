@@ -1,9 +1,13 @@
-/* FIRE Lab service worker.
-   Navigations: network-first (updates arrive on their own), cached page as offline fallback.
-   Everything else: stale-while-revalidate (instant, self-healing — no manual cache bumps). */
-const CACHE = 'firelab-v2';
-const SHELL = ['./', './index.html', './manifest.json',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'];
+/* FIRE Lab service worker — one scope, several tools.
+   Navigations: network-first, with the cached copy of *that page* as the offline
+   fallback (index.html as a last resort, so a cold link still lands somewhere).
+   Everything else: stale-while-revalidate — instant, self-healing, no manual bumps. */
+const CACHE = 'firelab-v3';
+const SHELL = [
+  './', './index.html', './shield.html', './manifest.json',
+  './lib/kit.css', './lib/kit.js', './lib/chart.js',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'
+];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -25,21 +29,23 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   if (new URL(req.url).origin !== self.location.origin) return;
 
-  // The whole app is one HTML file, so keeping this fresh keeps the app fresh.
   if (isNav(req)) {
     e.respondWith(
       fetch(req).then(res => {
         if (res && res.ok) {
           const copy = res.clone();
-          caches.open(CACHE).then(c => c.put('./index.html', copy)).catch(() => {});
+          // Key on the page actually requested — the suite has more than one.
+          caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
         }
         return res;
-      }).catch(() => caches.match('./index.html').then(hit => hit || caches.match('./')))
+      }).catch(() => caches.match(req)
+        .then(hit => hit || caches.match('./index.html'))
+        .then(hit => hit || caches.match('./')))
     );
     return;
   }
 
-  // Icons, manifest: serve cache instantly, refresh in the background for next time.
+  // Styles, scripts, icons, manifest: cache instantly, refresh in the background.
   e.respondWith(
     caches.match(req).then(hit => {
       const net = fetch(req).then(res => {
