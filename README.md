@@ -19,6 +19,7 @@ button in the app bar on Android/desktop Chrome).
 | **Paths** — `paths.html` | Monte Carlo and sequence risk: the single projected line replaced by a distribution, with a seeded PRNG, block bootstrap, a percentile fan, and a solved safe withdrawal rate. |
 | **Harvest** — `harvest.html` | Lot-level capital gains: LTCG/STCG by holding period, the ₹1.25 L exemption, 2018 grandfathering, loss set-off with carry-forward, and which lots to redeem. |
 | **Loan** — `emi.html` | EMI, prepayment and refinance: amortisation, tenure-cut vs EMI-cut, prepay-vs-invest on the deductibility-adjusted rate, and balance-transfer break-even. |
+| **Slate** — `slate.html` | Child education as an annual stream, not a lump sum: seven stages each with its own inflation, twins and overlapping siblings, study abroad with rupee depreciation, and Section 80E borrowing. |
 
 Switch between them from the tool name in the app bar. They also link to each other
 where it matters: FIRE Lab points at Shield and Roof beside your expenses, Roof points
@@ -39,6 +40,8 @@ Goals     →  committed monthly, required monthly,            →  FIRE Lab
              largest shortfall
 Paths     →  success probability, safe withdrawal rate       →  FIRE Lab
 Loan      →  outstanding, EMI, months left, total interest   →  FIRE Lab, Shield
+Slate     →  education total, peak year and amount,          →  Goals, FIRE Lab
+             required monthly, shortfall
 ```
 
 Those middle lines are the point of the suite. Roof works out the loan you would take
@@ -71,6 +74,7 @@ goals.html      Goals      — multi-goal allocation engine
 paths.html      Paths      — Monte Carlo engine
 harvest.html    Harvest    — capital-gains engine
 emi.html        Loan       — amortisation engine
+slate.html      Slate      — education cost engine
 lib/kit.css     design tokens and every shared component
 lib/kit.js      storage, shared profile, formatting, theme, app-bar shell, tool switcher
 lib/chart.js    the SVG chart used by every tool
@@ -80,7 +84,7 @@ icons/          192 / 512 / maskable-512 PNGs + source SVG
 ```
 
 Every tool's engine is a pure IIFE with no DOM access — `window.FIRE`, `SHIELD`,
-`ROOF`, `GOALS`, `PATHS`, `HARVEST`, `LOAN` — so the maths can be tested or reused on
+`ROOF`, `GOALS`, `PATHS`, `HARVEST`, `LOAN`, `SLATE` — so the maths can be tested or reused on
 its own, and so the arithmetic can be checked without a browser in the way.
 
 ### Adding a tool
