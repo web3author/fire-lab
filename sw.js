@@ -2,12 +2,14 @@
    Navigations: network-first, with the cached copy of *that page* as the offline
    fallback (index.html as a last resort, so a cold link still lands somewhere).
    Everything else: stale-while-revalidate — instant, self-healing, no manual bumps. */
-const CACHE = 'firelab-v5';
+/* One entry per URL. Cache.addAll() rejects outright on a duplicate request,
+   which silently kills the whole install — so this list must stay deduplicated
+   when branches that each add a page are merged together. */
+const CACHE = 'firelab-v6';
 const SHELL = [
-  './', './index.html', './shield.html', './roof.html', './paths.html', './manifest.json',
-  './', './index.html', './shield.html', './roof.html', './goals.html', './manifest.json',
-  './', './index.html', './shield.html', './roof.html', './emi.html', './manifest.json',
-  './', './index.html', './shield.html', './roof.html', './harvest.html', './manifest.json',
+  './', './index.html', './manifest.json',
+  './shield.html', './roof.html', './goals.html',
+  './paths.html', './harvest.html', './emi.html',
   './lib/kit.css', './lib/kit.js', './lib/chart.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'
 ];
