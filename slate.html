@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=5">
+<title>Slate — Education Planner</title>
+<meta name="description" content="Client-side child education planner: every stage from pre-primary to post-graduate as an annual stream, with per-stage inflation, twins, overseas study and Section 80E.">
+<meta name="theme-color" content="#fcfcfb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Slate">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23eb6834'/%3E%3Cpath d='M10 22 L32 13 L54 22 L32 31 Z' fill='none' stroke='%23fff' stroke-width='4.5' stroke-linejoin='round'/%3E%3Cpath d='M20 26 v13 c0 5 24 5 24 0 V26' fill='none' stroke='%23fff' stroke-width='4.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="lib/kit.css">
+<script src="lib/kit.js"></script>
+<script src="lib/chart.js"></script>
+<style>
+/* ============ Slate only ============ */
+.kid{background:var(--surface-2);border:1px solid var(--hair);border-radius:13px;padding:11px 12px;margin-bottom:9px}
+.kid .kh{display:flex;align-items:center;gap:9px;margin-bottom:9px}
+.kid .kh .av{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;flex:none}
+.kid .kh input.nm{flex:1;min-width:0;height:34px;border-radius:9px;border:1px solid var(--hair);background:var(--surface-1);color:var(--ink-1);font:inherit;font-size:14px;font-weight:600;padding:0 10px}
+.kid .kh .del{width:34px;height:34px;border-radius:9px;border:1px solid var(--hair);background:var(--surface-1);color:var(--crit);cursor:pointer;font-size:16px;line-height:1;flex:none}
+.kid .kr{display:grid;grid-template-columns:96px 1fr;gap:9px;align-items:center}
+.twinbadge{font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;background:var(--s2-soft);color:var(--s2);padding:2px 6px;border-radius:5px;flex:none}
+/* stage grid */
+.stg{display:grid;grid-template-columns:1fr;gap:7px}
+.stgrow{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center;padding:9px 11px;border-radius:11px;background:var(--surface-2);border:1px solid var(--hair)}
+.stgrow.off{opacity:.45}
+.stgrow .sname{font-size:13px;font-weight:620}
+.stgrow .sage{font-size:11px;color:var(--ink-3);margin-top:1px}
+.stgrow .sfig{margin-left:auto;text-align:right;font-size:12.5px;font-weight:640;font-variant-numeric:tabular-nums}
+.stgrow .sfig small{display:block;font-size:10.5px;color:var(--ink-3);font-weight:500}
+.stgdet{display:none;padding:2px 0 4px}
+.stgrow.open + .stgdet{display:block}
+.tick{width:22px;height:22px;border-radius:7px;border:1.5px solid var(--axis);display:grid;place-items:center;cursor:pointer;flex:none;font-size:12px;color:transparent}
+.tick.on{background:var(--s3);border-color:var(--s3);color:#fff}
+/* peak callout */
+.peakbox{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.peakcol{background:var(--surface-1);border:1px solid var(--hair);border-radius:14px;box-shadow:var(--shadow);padding:13px}
+.peakcol .h{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3)}
+.peakcol .n{font-size:21px;font-weight:700;letter-spacing:-.03em;margin-top:6px;font-variant-numeric:tabular-nums}
+.peakcol .s{font-size:11.5px;color:var(--ink-3);margin-top:3px;line-height:1.35}
+.peakcol.hot{border-color:var(--s2);box-shadow:0 0 0 1px var(--s2),var(--shadow)}
+.yrtbl{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.yrrow{display:flex;align-items:center;gap:9px;font-size:12.5px;padding:7px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--hair)}
+.yrrow .who{font-weight:620}
+.yrrow .what{color:var(--ink-3);font-size:11.5px}
+.yrrow .amt{margin-left:auto;font-weight:650;font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+
+<div class="appbar">
+  <div id="toolSwitch"></div>
+  <div class="spacer"></div>
+  <button class="ghostbtn" id="installBtn" hidden>Install</button>
+  <button class="iconbtn" id="themeBtn" title="Theme" aria-label="Toggle theme">◐</button>
+  <button class="iconbtn" id="resetBtn" title="Reset to defaults" aria-label="Reset">↺</button>
+</div>
+
+<main>
+<!-- ============================ CHILDREN ============================ -->
+<section class="tabpage on" id="pg-children">
+
+  <div class="linkcard" id="fromSuite" hidden>
+    <div class="lh"><span class="tag">Your plan</span> <span>Read from the other tools</span></div>
+    <div class="chips" id="fromSuiteChips"></div>
+    <button class="addbtn" type="button" id="pullSuite" style="margin-top:10px">Pull these into the fields below</button>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s2-soft);color:var(--s2)">☺</span><h2>Who you are planning for<span class="sub"> · ages decide everything</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div id="kidList"></div>
+      <div class="row two" style="margin-top:9px">
+        <button class="addbtn" type="button" id="addKid" style="margin:0">+ Add a child</button>
+        <button class="addbtn" type="button" id="addTwin" style="margin:0">+ Add a twin</button>
+      </div>
+      <p class="hint" id="kidHint"></p>
+    </div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s1-soft);color:var(--s1)">☰</span><h2>The stages<span class="sub"> · fees in today's money</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <p class="hint" style="margin:0 0 10px">Tap a stage to edit it. Each one inflates at its own rate — school fees and university fees have not moved together for a long time, and a single number would hide that.</p>
+      <div class="stg" id="stageList"></div>
+    </div>
+  </div>
+
+  <div class="card" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s3-soft);color:var(--s3)">✈</span><h2>Studying abroad<span class="sub"> · if any of them do</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <p class="hint" style="margin:0 0 11px">Set per child above. These figures replace the undergraduate stage for whoever is marked as going abroad.</p>
+      <div class="row two">
+        <label class="f"><span class="lb">Annual cost, all in</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="abFee" value="3500000" min="0" step="100000"></span>
+          <span class="hint">Tuition, living, insurance, flights.</span>
+        </label>
+        <label class="f"><span class="lb">Course length</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="numeric" id="abYears" value="4" min="1" max="8"><span class="unit r">yr</span></span>
+        </label>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb">One-off at the start</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="abOneOff" value="600000" min="0" step="50000"></span>
+          <span class="hint">Applications, tests, visa, deposit.</span>
+        </label>
+        <label class="f"><span class="lb">Fee inflation there</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="abInfl" value="5" min="0" max="25" step="0.5"><span class="unit r">%</span></span>
+        </label>
+      </div>
+      <div class="row">
+        <label class="f"><span class="lb">Rupee depreciation a year</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="abFx" value="3" min="0" max="15" step="0.25"><span class="unit r">%</span></span>
+          <span class="hint" id="abWords"></span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="card open" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:var(--s3-soft);color:var(--s3)">₹</span><h2>What is funding it<span class="sub"> · corpus and monthly</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <div class="row two">
+        <label class="f"><span class="lb">Earmarked already</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="corpusNow" value="1500000" min="0" step="100000"></span>
+        </label>
+        <label class="f"><span class="lb">Putting away monthly</span>
+          <span class="wrap"><span class="unit">₹</span><input class="inp pfx" type="number" inputmode="decimal" id="sipMonthly" value="30000" min="0" step="2500"></span>
+        </label>
+      </div>
+      <div class="row two">
+        <label class="f"><span class="lb">Raising that a year</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="sipStep" value="8" min="0" max="30" step="1"><span class="unit r">%</span></span>
+        </label>
+        <label class="f"><span class="lb">Return on the fund</span>
+          <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="fundReturn" value="10" min="0" max="25" step="0.25"><span class="unit r">%</span></span>
+        </label>
+      </div>
+      <p class="hint" id="fundWords"></p>
+    </div>
+  </div>
+
+  <div class="card" data-sect>
+    <div class="card-h"><span class="sect-ico" style="background:rgba(208,59,59,.12);color:var(--crit)">⌗</span><h2>Education loan<span class="sub"> · Section 80E</span></h2><span class="chev">›</span></div>
+    <div class="card-b">
+      <label class="sw"><input type="checkbox" id="loanOn"><span class="track"></span><span class="txt">Borrow part of the higher-education cost</span></label>
+      <p class="hint">80E deducts the <b>whole</b> interest with no cap, for eight years from the year repayment starts. It is the one deduction the new regime did not touch for those who can claim it — and borrowing is often better than selling the corpus in the peak year.</p>
+      <div data-when="loanOn=1">
+        <div class="row two">
+          <label class="f"><span class="lb">Share borrowed</span>
+            <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="loanShare" value="50" min="0" max="100" step="5"><span class="unit r">%</span></span>
+          </label>
+          <label class="f"><span class="lb">Interest rate</span>
+            <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="loanRate" value="10.5" min="0" max="20" step="0.25"><span class="unit r">%</span></span>
+          </label>
+        </div>
+        <div class="row two">
+          <label class="f"><span class="lb">Repayment tenure</span>
+            <span class="wrap"><input class="inp sfx" type="number" inputmode="numeric" id="loanTenure" value="10" min="1" max="20"><span class="unit r">yr</span></span>
+          </label>
+          <label class="f"><span class="lb">Marginal tax rate</span>
+            <span class="wrap"><input class="inp sfx" type="number" inputmode="decimal" id="loanMarginal" value="30" min="0" max="45" step="1"><span class="unit r">%</span></span>
+          </label>
+        </div>
+        <p class="hint" id="loanWords"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">
+    Fees are what you would pay <b>today</b>; every figure on the next tab is what it will
+    actually cost in the year it falls due. Nothing here leaves your browser.
+  </div>
+</section>
+
+<!-- ============================ COST ============================ -->
+<section class="tabpage" id="pg-cost">
+  <div class="hero" id="hero"></div>
+  <div class="peakbox" id="peakbox"></div>
+  <div class="tiles three" id="tiles"></div>
+
+  <div class="chartcard">
+    <h3>What it costs, year by year</h3>
+    <p class="why">Each band is one child. Where the bands stack is where the trouble is — two sets of fees landing in the same year, not one after the other.</p>
+    <div class="legend" id="lg-flow"></div>
+    <div class="chartwrap"><svg class="plot" id="c-flow"></svg><div class="tip" id="t-flow"></div></div>
+    <button class="tblbtn" data-tbl="tb-flow" type="button">Show numbers</button>
+    <div class="minitbl" id="tb-flow"></div>
+  </div>
+
+  <div class="card open" data-sect id="peakcard">
+    <div class="card-h"><span class="sect-ico" style="background:var(--s2-soft);color:var(--s2)">⚠</span><h2>Inside the worst year<span class="sub" id="peakSub"></span></h2><span class="chev">›</span></div>
+    <div class="card-b"><div class="yrtbl" id="peakRows"></div>
+      <p class="hint" id="peakNote"></p>
+    </div>
+  </div>
+
+  <div class="chartcard" id="stagcard">
+    <h3>Born together vs born apart</h3>
+    <p class="why">The same children and the same fees, spaced differently. Spreading them lowers the worst year but raises the total, because the younger one's education then happens later and inflates for longer.</p>
+    <div class="legend" id="lg-stag"></div>
+    <div class="chartwrap"><svg class="plot" id="c-stag"></svg><div class="tip" id="t-stag"></div></div>
+  </div>
+
+  <div class="chartcard">
+    <h3>Does the fund survive it</h3>
+    <p class="why">The education fund grows, then gets drawn on every year the fees fall due. Where it touches zero is where the rest comes out of something else.</p>
+    <div class="legend" id="lg-fund"></div>
+    <div class="chartwrap"><svg class="plot" id="c-fund"></svg><div class="tip" id="t-fund"></div></div>
+  </div>
+</section>
+
+<!-- ============================ PLAN ============================ -->
+<section class="tabpage" id="pg-plan">
+  <div class="note" id="planIntro"></div>
+  <div id="findings"></div>
+  <a class="xlink" href="./goals.html" style="margin-bottom:12px">
+    <span class="ic" style="background:var(--s3)"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="21" fill="none" stroke="#fff" stroke-width="6"/><circle cx="32" cy="32" r="7.5" fill="#fff"/></svg></span>
+    <span class="tx"><span class="a">This is one goal among several</span><span class="b" id="goalsNote">Goals shows it competing with everything else for the same monthly pool.</span></span>
+    <span class="go">›</span>
+  </a>
+</section>
+</main>
+
+<nav class="tabbar" role="tablist">
+  <button role="tab" aria-selected="true" data-tab="children"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.2"/><path d="M5 21v-2a7 7 0 0114 0v2"/></svg>Children</button>
+  <button role="tab" aria-selected="false" data-tab="cost"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="M8 19v-7M12 19v-11M16 19v-5"/></svg>Cost</button>
+  <button role="tab" aria-selected="false" data-tab="plan"><svg viewBox="0 0 24 24"><path d="M4 7h10M4 12h16M4 17h7"/><path d="M17 6l2 2 3-3.5"/></svg>Plan</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<!-- ==========================================================================
+     Slate — client-side education planner. No network. No dependencies.
+     Shared kit: lib/kit.css, lib/kit.js, lib/chart.js
+     ========================================================================== -->
+<script>
+/* ============================================================
+   Slate — education cost engine (pure, no DOM)
+
+   Education is not a lump sum in one future year. It is a fifteen-to-twenty
+   year annual stream per child, in stages that each inflate at their own rate,
+   and when two children are the same age those streams land on top of each
+   other rather than end to end. Modelling it as a single goal hides exactly
+   the thing that hurts.
+
+   Everything is nominal — what the year actually costs when it arrives.
+   ============================================================ */
+(function (root) {
+  'use strict';
+
+  var M = 12;
+
+  /* Fees in today's rupees. startAge is the age at the first year of the stage. */
+  var STAGES = [
+    { key: 'pre',  label: 'Pre-primary',      note: 'playgroup to UKG', startAge: 3,  years: 3, fee: 120000, oneOff: 50000,  infl: 9,  on: true },
+    { key: 'pri',  label: 'Primary',          note: 'classes I–V',      startAge: 6,  years: 5, fee: 180000, oneOff: 40000,  infl: 9,  on: true },
+    { key: 'mid',  label: 'Middle',           note: 'classes VI–VIII',  startAge: 11, years: 3, fee: 220000, oneOff: 0,      infl: 9,  on: true },
+    { key: 'sec',  label: 'Secondary',        note: 'classes IX–X',     startAge: 14, years: 2, fee: 260000, oneOff: 0,      infl: 9,  on: true },
+    { key: 'sen',  label: 'Senior secondary', note: 'classes XI–XII',   startAge: 16, years: 2, fee: 320000, oneOff: 80000,  infl: 10, on: true },
+    { key: 'ug',   label: 'Undergraduate',    note: 'the big one',      startAge: 18, years: 4, fee: 500000, oneOff: 120000, infl: 11, on: true },
+    { key: 'pg',   label: 'Post-graduate',    note: 'if they go on',    startAge: 22, years: 2, fee: 900000, oneOff: 100000, infl: 11, on: false }
+  ];
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  function emiFor(principal, annualRate, years) {
+    if (!(principal > 0) || !(years > 0)) return 0;
+    var r = annualRate / M, n = years * M;
+    if (r <= 0) return principal / n;
+    var f = Math.pow(1 + r, n);
+    return principal * r * f / (f - 1);
+  }
+
+  /* How many years out we need to look: the last year any child is still in a
+     stage. Repayment can push past this; the loan code extends it. */
+  function horizonOf(p) {
+    var h = 1;
+    p.children.forEach(function (c) {
+      p.stages.forEach(function (s) {
+        if (!s.on) return;
+        var yrs = (s.key === 'ug' && c.abroad) ? p.abroad.years : s.years;
+        var end = (s.startAge + yrs - 1) - c.age;
+        if (end > h) h = end;
+      });
+    });
+    return clamp(Math.ceil(h) + 1, 2, 45);
+  }
+
+  /* The annual stream. One row per year from now to the horizon. */
+  function stream(p, horizon) {
+    var n = (horizon == null ? horizonOf(p) : horizon);
+    var rows = [];
+    for (var t = 0; t < n; t++) {
+      rows.push({
+        t: t, year: p.startYear + t, total: 0,
+        perChild: p.children.map(function () { return 0; }),
+        items: []
+      });
+    }
+    p.children.forEach(function (c, ci) {
+      p.stages.forEach(function (s) {
+        if (!s.on) return;
+        var abroad = (s.key === 'ug' && c.abroad);
+        var fee   = abroad ? p.abroad.fee    : s.fee;
+        var yrs   = abroad ? p.abroad.years  : s.years;
+        var one   = abroad ? p.abroad.oneOff : s.oneOff;
+        /* Studying abroad inflates twice: the fee in its own currency, and the
+           rupee against it. Compounding both is the honest reading. */
+        var infl  = abroad ? ((1 + p.abroad.infl) * (1 + p.abroad.fx) - 1) : s.infl;
+        for (var k = 0; k < yrs; k++) {
+          var t2 = (s.startAge + k) - c.age;
+          if (t2 < 0 || t2 >= rows.length) continue;      /* already behind them */
+          var esc = Math.pow(1 + infl, t2);
+          var amt = fee * esc + (k === 0 ? one * esc : 0);
+          rows[t2].total += amt;
+          rows[t2].perChild[ci] += amt;
+          rows[t2].items.push({ child: ci, name: c.name, stage: s.key, label: s.label, amount: amt, abroad: abroad, yearOf: k + 1, of: yrs });
+        }
+      });
+    });
+    return rows;
+  }
+
+  function peakOf(rows) {
+    var best = null;
+    rows.forEach(function (r) { if (!best || r.total > best.total) best = r; });
+    return best;
+  }
+
+  function totalOf(rows) { var s = 0; rows.forEach(function (r) { s += r.total; }); return s; }
+
+  /* ---- funding ----------------------------------------------------------
+     The fund compounds monthly and is drawn at the end of each year for that
+     year's fees. Once it is empty it stays empty and the rest is shortfall.
+  ---------------------------------------------------------------------- */
+  function fund(p, rows, sipOverride) {
+    var c = p.fund.corpusNow;
+    var sip = (sipOverride == null ? p.fund.sipMonthly : sipOverride);
+    var mr = Math.pow(1 + p.fund.ret, 1 / M) - 1;
+    var path = [], dry = null, shortfall = 0, contributed = 0;
+    for (var t = 0; t < rows.length; t++) {
+      for (var m = 0; m < M; m++) { c += c * mr; c += sip; contributed += sip; }
+      c -= rows[t].total;
+      if (c < 0) { shortfall += -c; if (dry === null) dry = rows[t]; c = 0; }
+      path.push(c);
+      sip *= (1 + p.fund.sipStep);
+    }
+    return { path: path, dry: dry, shortfall: shortfall, end: c, contributed: contributed };
+  }
+
+  /* Smallest starting SIP that never lets the fund go negative. */
+  function requiredSip(p, rows) {
+    if (fund(p, rows, 0).shortfall <= 0) return 0;
+    var lo = 0, hi = 1000;
+    while (fund(p, rows, hi).shortfall > 0 && hi < 1e9) hi *= 2;
+    if (hi >= 1e9) return null;
+    for (var i = 0; i < 60; i++) {
+      var mid = (lo + hi) / 2;
+      if (fund(p, rows, mid).shortfall > 0) lo = mid; else hi = mid;
+    }
+    return hi;
+  }
+
+  /* ---- the twins question -----------------------------------------------
+     Same children, same fees, same stages — only the spacing changes. The
+     eldest stays put and the rest are pushed younger in steps of `gap`.
+
+     Spacing does not automatically help, which is the interesting part. A
+     four-year degree and a three-year gap still overlap — the younger child's
+     first year, which carries the admission cost, lands on the elder's fourth.
+     All that has changed is which year collides. So the tool scans gaps and
+     reports what it finds rather than assuming.
+  ---------------------------------------------------------------------- */
+  function stagger(p, gap) {
+    var q = {}; for (var k in p) q[k] = p[k];
+    var order = p.children.map(function (c, i) { return { c: c, i: i }; })
+                          .sort(function (a, b) { return b.c.age - a.c.age; });
+    var eldest = order.length ? order[0].c.age : 0;
+    var out = new Array(p.children.length);
+    order.forEach(function (o, rank) {
+      var d = {}; for (var j in o.c) d[j] = o.c[j];
+      d.age = Math.max(0, eldest - rank * gap);
+      out[o.i] = d;
+    });
+    q.children = out;
+    var rows = stream(q, horizonOf(q));
+    return { gap: gap, rows: rows, peak: peakOf(rows), total: totalOf(rows) };
+  }
+
+  /* Every spacing from 0 to maxGap, so the UI can report the best honestly. */
+  function staggerScan(p, maxGap) {
+    var scan = [];
+    for (var g = 0; g <= (maxGap || 6); g++) scan.push(stagger(p, g));
+    var best = scan[0];
+    scan.forEach(function (x) { if (x.peak.total < best.peak.total) best = x; });
+    return { scan: scan, best: best };
+  }
+
+  /* The shortest gap that stops two higher-education courses overlapping —
+     i.e. the length of the longest such course. */
+  function clearGap(p) {
+    var g = 0;
+    p.stages.forEach(function (s) {
+      if (!s.on || (s.key !== 'ug' && s.key !== 'pg')) return;
+      var yrs = s.years;
+      p.children.forEach(function (c) { if (s.key === 'ug' && c.abroad) yrs = Math.max(yrs, p.abroad.years); });
+      g = Math.max(g, yrs);
+    });
+    return g;
+  }
+
+  /* True when at least two children share an age — the case this tool exists for. */
+  function twinsIn(children) {
+    for (var i = 0; i < children.length; i++)
+      for (var j = i + 1; j < children.length; j++)
+        if (children[i].age === children[j].age) return true;
+    return false;
+  }
+
+  /* ---- education loan ----------------------------------------------------
+     Borrowed per child against their higher-education years. Interest accrues
+     through the course (the moratorium), then an EMI over the tenure. Section
+     80E deducts the whole interest — no cap — for eight years from the year
+     repayment begins.
+  ---------------------------------------------------------------------- */
+  function loanPlan(p, rows) {
+    if (!p.loan.on || !(p.loan.share > 0)) return null;
+    var plans = [];
+    p.children.forEach(function (c, ci) {
+      var draws = [];
+      rows.forEach(function (r) {
+        r.items.forEach(function (it) {
+          if (it.child === ci && (it.stage === 'ug' || it.stage === 'pg')) {
+            draws.push({ t: r.t, amt: it.amount * p.loan.share });
+          }
+        });
+      });
+      if (!draws.length) return;
+      var repayStart = draws[draws.length - 1].t + 1;
+      var principal = 0;
+      draws.forEach(function (d) { principal += d.amt * Math.pow(1 + p.loan.rate, repayStart - d.t); });
+      plans.push({ child: ci, name: c.name, draws: draws, repayStart: repayStart, principal: principal,
+                   emi: emiFor(principal, p.loan.rate, p.loan.tenure) });
+    });
+    if (!plans.length) return null;
+
+    var lastT = 0;
+    plans.forEach(function (pl) { lastT = Math.max(lastT, pl.repayStart + p.loan.tenure - 1); });
+
+    /* Rebuild the stream over the longer horizon, then net the loan against it. */
+    var ext = stream(p, Math.max(rows.length, lastT + 1));
+    var out = ext.map(function (r) {
+      return { t: r.t, year: r.year, fees: r.total, borrowed: 0, emi: 0, interest: 0, relief: 0, total: r.total };
+    });
+
+    var totalInterest = 0, totalRelief = 0;
+    plans.forEach(function (pl) {
+      pl.draws.forEach(function (d) { if (out[d.t]) out[d.t].borrowed += d.amt; });
+      var bal = pl.principal, mr = p.loan.rate / M;
+      for (var y = 0; y < p.loan.tenure; y++) {
+        var t = pl.repayStart + y;
+        if (!out[t]) break;
+        var yInt = 0, yPaid = 0;
+        for (var m = 0; m < M; m++) {
+          var i2 = bal * mr;
+          var pr = Math.max(0, Math.min(bal, pl.emi - i2));
+          bal = Math.max(0, bal - pr);
+          yInt += i2; yPaid += i2 + pr;
+        }
+        out[t].emi += yPaid;
+        out[t].interest += yInt;
+        /* 80E runs for eight assessment years from the start of repayment. */
+        if (y < 8) { out[t].relief += yInt * p.loan.marginal; totalRelief += yInt * p.loan.marginal; }
+        totalInterest += yInt;
+      }
+    });
+
+    out.forEach(function (r) { r.total = r.fees - r.borrowed + r.emi - r.relief; });
+    return { plans: plans, rows: out, totalInterest: totalInterest, totalRelief: totalRelief,
+             borrowed: plans.reduce(function (a, x) { return a + x.principal; }, 0) };
+  }
+
+  function summary(p) {
+    var rows = stream(p);
+    var pk = peakOf(rows);
+    var f = fund(p, rows);
+    var req = requiredSip(p, rows);
+    var lp = loanPlan(p, rows);
+    var twins = twinsIn(p.children);
+    var sc = p.children.length > 1 ? staggerScan(p, 6) : null;
+    return {
+      rows: rows, peak: pk, fund: f, requiredSip: req, loan: lp,
+      twins: twins,
+      stagger: sc ? sc.best : null, staggerScan: sc ? sc.scan : null,
+      clearGap: clearGap(p),
+      total: totalOf(rows),
+      todayValue: rows.reduce(function (a, r) { return a + r.total / Math.pow(1 + p.generalInflation, r.t); }, 0)
+    };
+  }
+
+  root.SLATE = {
+    STAGES: STAGES, stream: stream, peakOf: peakOf, totalOf: totalOf, fund: fund,
+    requiredSip: requiredSip, stagger: stagger, staggerScan: staggerScan, clearGap: clearGap,
+    twinsIn: twinsIn, loanPlan: loanPlan, summary: summary, emiFor: emiFor, horizonOf: horizonOf
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script>
+(function () {
+'use strict';
+var Kit = window.Kit, Viz = window.Viz, S = window.SLATE;
+var Store = Kit.Store, KEY = 'firelab.slate.v1';
+var drawChart = Viz.drawChart, legend = Viz.legend;
+var fmtShort = Kit.fmtShort, fmtFull = Kit.fmtFull, pct = Kit.pct, words = Kit.words, css = Kit.css, toast = Kit.toast;
+var $ = Kit.$, $$ = Kit.$$;
+
+var KIDCOLS = ['--s2', '--s1', '--s3', '--warn', '--crit'];
+var DEFAULTS = { children: [{ name: 'Twin A', age: 4, abroad: false }, { name: 'Twin B', age: 4, abroad: false }] };
+var state = { children: [], stages: null };
+var LAST = null;
+
+function kidTone(i) { return KIDCOLS[i % KIDCOLS.length]; }
+
+/* ---------------- children ---------------- */
+function buildKids() {
+  var host = $('#kidList'); host.innerHTML = '';
+  state.children.forEach(function (c, i) {
+    var twin = state.children.some(function (o, j) { return j !== i && o.age === c.age; });
+    var d = document.createElement('div'); d.className = 'kid';
+    d.innerHTML =
+      '<div class="kh"><span class="av" style="background:var(' + kidTone(i) + ')">' + (i + 1) + '</span>' +
+        '<input class="nm" type="text" data-k="name" value="">' +
+        (twin ? '<span class="twinbadge">twin</span>' : '') +
+        (state.children.length > 1 ? '<button class="del" type="button" title="Remove">×</button>' : '') +
+      '</div>' +
+      '<div class="kr"><span class="lb" style="font-size:12.5px;color:var(--ink-2);font-weight:560">Age now</span>' +
+        '<span class="wrap"><input class="inp sfx" type="number" inputmode="numeric" data-k="age" min="0" max="25"><span class="unit r">yr</span></span></div>' +
+      '<label class="sw" style="padding:7px 0 0"><input type="checkbox" data-k="abroad"><span class="track"></span><span class="txt">Undergraduate abroad</span></label>';
+    d.querySelector('[data-k="name"]').value = c.name;
+    d.querySelector('[data-k="age"]').value = c.age;
+    d.querySelector('[data-k="abroad"]').checked = !!c.abroad;
+    d.querySelector('[data-k="name"]').addEventListener('input', function () { c.name = this.value; recompute(); });
+    d.querySelector('[data-k="age"]').addEventListener('input', function () { c.age = +this.value || 0; buildKids(); recompute(); });
+    d.querySelector('[data-k="abroad"]').addEventListener('change', function () { c.abroad = this.checked; recompute(); });
+    var del = d.querySelector('.del');
+    if (del) del.addEventListener('click', function () { state.children.splice(i, 1); buildKids(); recompute(); });
+    host.appendChild(d);
+  });
+}
+
+/* ---------------- stages ---------------- */
+function buildStages() {
+  var host = $('#stageList'); host.innerHTML = '';
+  state.stages.forEach(function (s, i) {
+    var wrap = document.createElement('div');
+    wrap.innerHTML =
+      '<div class="stgrow' + (s.on ? '' : ' off') + '" data-i="' + i + '">' +
+        '<span class="tick' + (s.on ? ' on' : '') + '" data-act="toggle">✓</span>' +
+        '<span style="min-width:0"><span class="sname">' + s.label + '</span>' +
+        '<span class="sage">age ' + s.startAge + '–' + (s.startAge + s.years - 1) + ' · ' + s.note + '</span></span>' +
+        '<span class="sfig">' + fmtShort(s.fee) + '<small>a year · ' + s.infl + '%</small></span>' +
+      '</div>' +
+      '<div class="stgdet">' +
+        '<div class="row three" style="margin:9px 0 2px">' +
+          '<label class="f"><span class="lb">Fee / year</span><span class="wrap"><span class="unit">₹</span>' +
+            '<input class="inp pfx" type="number" inputmode="decimal" data-k="fee" step="10000" value="' + s.fee + '"></span></label>' +
+          '<label class="f"><span class="lb">One-off</span><span class="wrap"><span class="unit">₹</span>' +
+            '<input class="inp pfx" type="number" inputmode="decimal" data-k="oneOff" step="10000" value="' + s.oneOff + '"></span></label>' +
+          '<label class="f"><span class="lb">Inflation</span><span class="wrap">' +
+            '<input class="inp sfx" type="number" inputmode="decimal" data-k="infl" step="0.5" value="' + s.infl + '"><span class="unit r">%</span></span></label>' +
+        '</div>' +
+      '</div>';
+    var rowEl = wrap.firstChild, det = wrap.lastChild;
+    rowEl.addEventListener('click', function (e) {
+      if (e.target.dataset.act === 'toggle') { s.on = !s.on; buildStages(); recompute(); return; }
+      rowEl.classList.toggle('open');
+    });
+    $$('input', det).forEach(function (inp) {
+      inp.addEventListener('input', function () { s[inp.dataset.k] = +inp.value || 0; recompute(); });
+    });
+    host.appendChild(rowEl); host.appendChild(det);
+  });
+}
+
+/* ---------------- read UI ---------------- */
+function readUI() {
+  var s = { seg: {}, chk: {} };
+  $$('.inp[id]').forEach(function (e) { s[e.id] = +e.value || 0; });
+  $$('.sw input[type=checkbox][id]').forEach(function (c) { s.chk[c.id] = c.checked; });
+  return s;
+}
+
+function toParams(s) {
+  return {
+    startYear: new Date().getFullYear(),
+    children: state.children,
+    stages: state.stages.map(function (x) {
+      return { key: x.key, label: x.label, startAge: x.startAge, years: x.years,
+               fee: x.fee, oneOff: x.oneOff, infl: x.infl / 100, on: x.on };
+    }),
+    abroad: { fee: s.abFee, years: s.abYears, oneOff: s.abOneOff, infl: s.abInfl / 100, fx: s.abFx / 100 },
+    fund: { corpusNow: s.corpusNow, sipMonthly: s.sipMonthly, sipStep: s.sipStep / 100, ret: s.fundReturn / 100 },
+    loan: { on: !!s.chk.loanOn, share: s.loanShare / 100, rate: s.loanRate / 100,
+            tenure: s.loanTenure, marginal: s.loanMarginal / 100 },
+    generalInflation: 0.06
+  };
+}
+
+function applyConditionals(s) {
+  $$('[data-when]').forEach(function (e) {
+    var q = e.dataset.when.split('='), k = q[0], v = q[1], on;
+    if (s.chk[k] !== undefined) on = s.chk[k] === (v === '1'); else on = true;
+    e.style.display = on ? '' : 'none';
+  });
+}
+
+/* ---------------- persistence ---------------- */
+function save() {
+  var d = { v: 1, fields: {}, chk: {}, children: state.children, stages: state.stages };
+  $$('.inp[id]').forEach(function (e) { d.fields[e.id] = e.value; });
+  $$('.sw input[type=checkbox][id]').forEach(function (c) { d.chk[c.id] = c.checked; });
+  Store.set(KEY, JSON.stringify(d));
+}
+function load() {
+  state.children = DEFAULTS.children.map(function (c) { return { name: c.name, age: c.age, abroad: c.abroad }; });
+  state.stages = S.STAGES.map(function (s) {
+    return { key: s.key, label: s.label, note: s.note, startAge: s.startAge, years: s.years,
+             fee: s.fee, oneOff: s.oneOff, infl: s.infl, on: s.on };
+  });
+  var raw = Store.get(KEY);
+  if (!raw) return false;
+  try {
+    var d = JSON.parse(raw);
+    Object.keys(d.fields || {}).forEach(function (k) { var e = $('#' + k); if (e) e.value = d.fields[k]; });
+    Object.keys(d.chk || {}).forEach(function (k) { var e = $('#' + k); if (e) e.checked = !!d.chk[k]; });
+    if (d.children && d.children.length) state.children = d.children;
+    /* Merge saved stage edits onto the current template so new stages survive. */
+    if (d.stages && d.stages.length) {
+      state.stages.forEach(function (s) {
+        var m = null;
+        d.stages.forEach(function (o) { if (o.key === s.key) m = o; });
+        if (m) { s.fee = m.fee; s.oneOff = m.oneOff; s.infl = m.infl; s.on = !!m.on; }
+      });
+    }
+    return true;
+  } catch (e) { return false; }
+}
+
+/* ---------------- handoff ---------------- */
+function renderFromSuite() {
+  var p = Kit.profile.get(), host = $('#fromSuite');
+  if (!p || (p.inflation == null && p.returnAccum == null)) { host.hidden = true; return; }
+  host.hidden = false;
+  var chips = [];
+  if (p.returnAccum) chips.push(['Portfolio return', p.returnAccum + '%']);
+  if (p.inflation) chips.push(['Inflation', p.inflation + '%']);
+  if (p.sipMonthly) chips.push(['Total saving', fmtShort(p.sipMonthly) + '/mo']);
+  if (p.fiAge) chips.push(['FI at', 'age ' + p.fiAge]);
+  $('#fromSuiteChips').innerHTML = chips.map(function (c) {
+    return '<span class="chip"><span class="k">' + c[0] + '</span><span class="v">' + c[1] + '</span></span>';
+  }).join('');
+}
+function pullFromSuite(silent) {
+  var p = Kit.profile.get();
+  if (!p) return false;
+  function set(id, v) { var e = $('#' + id); if (e && v != null && isFinite(v) && v > 0) e.value = v; }
+  /* An education fund is drawn down through the stream, so it should not be
+     run at the full equity number the projection uses. Two points off. */
+  if (p.returnAccum > 2) set('fundReturn', Math.round((p.returnAccum - 2) * 4) / 4);
+  if (!silent) toast('Pulled from your plan');
+  return true;
+}
+function publish(sum) {
+  Kit.profile.patch('slate', {
+    educationTotal: Math.round(sum.total),
+    educationPeakYear: sum.peak ? sum.peak.year : null,
+    educationPeakAmount: sum.peak ? Math.round(sum.peak.total) : null,
+    educationRequiredSip: sum.requiredSip == null ? null : Math.round(sum.requiredSip),
+    educationShortfall: Math.round(sum.fund.shortfall)
+  });
+}
+
+/* ---------------- hints ---------------- */
+function hints(s, p, sum) {
+  var n = state.children.length;
+  var twins = sum.twins;
+  $('#kidHint').innerHTML = n === 1
+    ? 'One child. Add another to see how the two streams overlap.'
+    : n + ' children' + (twins
+        ? ', two of them the same age. <b>Their fees will land in the same years, not one after the other</b> — which is the whole reason this page exists.'
+        : ', spaced apart, so the streams mostly run end to end.');
+
+  var ab = state.children.some(function (c) { return c.abroad; });
+  var combined = (1 + p.abroad.infl) * (1 + p.abroad.fx) - 1;
+  $('#abWords').innerHTML = ab
+    ? 'Fees rising ' + pct(p.abroad.infl, 1) + ' with the rupee sliding ' + pct(p.abroad.fx, 1) +
+      ' compounds to <b>' + pct(combined, 1) + ' a year</b> in what you actually pay.'
+    : 'No child is marked for study abroad, so none of this is being counted.';
+
+  $('#fundWords').innerHTML = sum.fund.dry
+    ? 'At ' + fmtShort(s.sipMonthly) + '/month the fund empties in <b>' + sum.fund.dry.year +
+      '</b> and the last ' + fmtShort(sum.fund.shortfall) + ' has to come from somewhere else.'
+    : 'The fund covers every year, ending with ' + fmtShort(sum.fund.end) + ' left over.';
+
+  if (sum.loan) {
+    $('#loanWords').innerHTML = 'Borrowing ' + pct(p.loan.share, 0) + ' means <b>' + fmtShort(sum.loan.borrowed) +
+      '</b> of debt, ' + fmtShort(sum.loan.totalInterest) + ' of interest, and <b>' + fmtShort(sum.loan.totalRelief) +
+      '</b> back through 80E over the first eight years.';
+  }
+}
+
+/* ---------------- cost ---------------- */
+function renderCost(s, p, sum) {
+  var rows = sum.rows, pk = sum.peak;
+  var C = state.children.map(function (c, i) { return css(kidTone(i)); });
+  var C1 = css('--s1'), C2 = css('--s2'), C3 = css('--s3');
+
+  /* hero */
+  var hero = $('#hero');
+  hero.className = 'hero ' + (sum.fund.dry ? 'miss' : 'ok');
+  hero.innerHTML =
+    '<div class="kicker">The year that hurts</div>' +
+    '<div class="fig">' + fmtShort(pk.total) + ' <span class="u">in ' + pk.year + '</span></div>' +
+    '<div class="cap">' + (pk.items.length > 1
+        ? '<b>' + pk.items.length + ' sets of fees</b> fall due together that year'
+        : 'One child, one stage') +
+      '. Across everything you are looking at <b>' + fmtShort(sum.total) + '</b> — ' +
+      fmtShort(sum.todayValue) + ' in today\'s money.</div>';
+
+  /* peak vs staggered */
+  var box = $('#peakbox');
+  if (sum.stagger) {
+    var sp = sum.stagger.peak, gap = sum.stagger.gap;
+    var saved = pk.total - sp.total;
+    box.hidden = false;
+    box.innerHTML =
+      '<div class="peakcol hot"><div class="h">Peak, as they are</div><div class="n">' + fmtShort(pk.total) + '</div>' +
+        '<div class="s">in ' + pk.year + '</div></div>' +
+      '<div class="peakcol"><div class="h">' + (gap === 0 ? 'Best spacing' : 'Best spacing · ' + gap + ' yr apart') + '</div>' +
+        '<div class="n">' + fmtShort(sp.total) + '</div>' +
+        '<div class="s">' + (saved > pk.total * 0.02
+          ? fmtShort(saved) + ' lighter' : 'no spacing helps much') + '</div></div>';
+  } else { box.hidden = true; }
+
+  /* tiles */
+  var tiles = [
+    { t: 'Required monthly', v: sum.requiredSip == null ? '—' : fmtShort(sum.requiredSip),
+      d: sum.requiredSip == null ? 'not reachable' : 'from today, rising ' + s.sipStep + '%/yr' },
+    { t: 'You are putting away', v: fmtShort(s.sipMonthly),
+      d: sum.requiredSip != null && sum.requiredSip > s.sipMonthly
+         ? fmtShort(sum.requiredSip - s.sipMonthly) + ' a month short' : 'enough' },
+    { t: sum.fund.dry ? 'Fund empties' : 'Fund survives',
+      v: sum.fund.dry ? String(sum.fund.dry.year) : fmtShort(sum.fund.end),
+      d: sum.fund.dry ? 'short by ' + fmtShort(sum.fund.shortfall) : 'left at the end' }
+  ];
+  $('#tiles').innerHTML = tiles.map(function (x) {
+    return '<div class="tile"><div class="t">' + x.t + '</div><div class="v">' + x.v + '</div><div class="d">' + x.d + '</div></div>';
+  }).join('');
+
+  /* stream, stacked per child */
+  var flowSeries = state.children.map(function (c, i) {
+    return { name: c.name || ('Child ' + (i + 1)), color: C[i], type: 'stack', sq: true,
+             values: rows.map(function (r) { return r.perChild[i]; }) };
+  });
+  legend($('#lg-flow'), flowSeries);
+  drawChart($('#c-flow'), {
+    x: rows, series: flowSeries, height: 250,
+    xLabel: function (i) { return "'" + String(rows[i].year).slice(2); },
+    xTip: function (i) { return rows[i].year; },
+    tip: $('#t-flow'),
+    markers: [{ i: pk.t, label: 'peak ' + fmtShort(pk.total), color: C2 }],
+    extraTip: function (i) {
+      return '<div class="tr" style="border-top:1px solid var(--hair);margin-top:5px;padding-top:5px">Year total<b>' +
+        fmtShort(rows[i].total) + '</b></div>';
+    }
+  });
+  miniTable('tb-flow', ['Year'].concat(state.children.map(function (c, i) { return c.name || ('#' + (i + 1)); })).concat(['Total']),
+    rows.filter(function (r) { return r.total > 0; }).map(function (r) {
+      return [r.year].concat(r.perChild.map(function (v) { return v > 0 ? fmtShort(v) : '—'; })).concat([fmtShort(r.total)]);
+    }));
+
+  /* inside the peak year */
+  $('#peakSub').textContent = ' · ' + pk.year;
+  $('#peakRows').innerHTML = pk.items.length
+    ? pk.items.map(function (it) {
+        return '<div class="yrrow"><span class="who">' + (it.name || 'Child') + '</span>' +
+          '<span class="what">' + it.label + (it.abroad ? ' · abroad' : '') + ', year ' + it.yearOf + ' of ' + it.of + '</span>' +
+          '<span class="amt">' + fmtShort(it.amount) + '</span></div>';
+      }).join('')
+    : '<p class="hint" style="margin:0">Nothing falls due.</p>';
+  $('#peakNote').innerHTML = 'That is <b>' + fmtShort(pk.total / 12) + ' a month</b> for a whole year' +
+    (sum.stagger && pk.total > sum.stagger.peak.total * 1.02
+      ? ', against ' + fmtShort(sum.stagger.peak.total / 12) + ' had they been ' + sum.stagger.gap + ' years apart.'
+      : '.');
+
+  /* born together vs apart */
+  var sc = $('#stagcard');
+  if (sum.stagger) {
+    sc.hidden = false;
+    var sr = sum.stagger.rows, n = Math.max(rows.length, sr.length);
+    var pad = function (arr) { var a = []; for (var i = 0; i < n; i++) a.push(arr[i] ? arr[i].total : 0); return a; };
+    var stagSeries = [
+      { name: 'As they are', color: C2, type: 'area', opacity: .16, values: pad(rows) },
+      { name: sum.stagger.gap + ' years apart', color: C1, type: 'line', dash: true, values: pad(sr) }
+    ];
+    legend($('#lg-stag'), stagSeries);
+    drawChart($('#c-stag'), {
+      x: new Array(n), series: stagSeries, height: 220,
+      xLabel: function (i) { return "'" + String(p.startYear + i).slice(2); },
+      xTip: function (i) { return String(p.startYear + i); },
+      tip: $('#t-stag')
+    });
+  } else { sc.hidden = true; }
+
+  /* fund */
+  var fundSeries = [
+    { name: 'Education fund', color: C3, type: 'area', opacity: .18, values: sum.fund.path, endLabel: true }
+  ];
+  legend($('#lg-fund'), fundSeries);
+  drawChart($('#c-fund'), {
+    x: rows, series: fundSeries, height: 220,
+    xLabel: function (i) { return "'" + String(rows[i].year).slice(2); },
+    xTip: function (i) { return rows[i].year; },
+    tip: $('#t-fund'),
+    markers: sum.fund.dry ? [{ i: sum.fund.dry.t, label: 'empty', color: css('--crit') }] : []
+  });
+}
+
+function miniTable(id, head, body) {
+  var h = '<table><thead><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr></thead><tbody>';
+  h += body.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + c + '</td>'; }).join('') + '</tr>'; }).join('');
+  $('#' + id).innerHTML = h + '</tbody></table>';
+}
+
+/* ---------------- plan ---------------- */
+function renderPlan(s, p, sum) {
+  var out = [], pk = sum.peak;
+
+  out.push({
+    sev: 0, ico: '⚠', tone: '--s2',
+    nm: fmtShort(pk.total) + ' falls due in ' + pk.year,
+    nt: (sum.twins
+      ? 'Children of the same age do not queue. '
+      : '') + 'That single year is ' + pct(pk.total / Math.max(1, sum.total), 1) +
+      ' of everything you will spend on education, and it arrives ' + (pk.t) + ' years from now.',
+    amt: 'Equivalent to <b>' + fmtShort(pk.total / 12) + ' a month</b> for twelve straight months.'
+  });
+
+  if (sum.staggerScan && sum.staggerScan.length > 1) {
+    var best = sum.stagger, near = sum.staggerScan[3];   /* the intuitive 3-year answer */
+    var helps = pk.total - best.peak.total > pk.total * 0.02;
+    var cg = sum.clearGap;
+    out.push({
+      sev: 1, ico: '⇄', tone: '--s1',
+      nm: helps
+        ? 'Spacing them ' + best.gap + ' years apart would cut the peak to ' + fmtShort(best.peak.total)
+        : 'Spacing them out would not have helped much',
+      nt: helps
+        ? 'It takes <b>' + best.gap + ' years</b>, not the two or three people assume: a ' + cg +
+          '-year course means anything shorter still overlaps, and the younger one\'s first year carries the admission cost.' +
+          (near && near.peak.total > pk.total
+            ? ' Three years apart is actually <i>worse</i> than same-age here — ' + fmtShort(near.peak.total) +
+              ' — because the collision moves onto a costlier pair of years rather than going away.'
+            : '') +
+          ' It also raises the total to ' + fmtShort(best.total) + ' from ' + fmtShort(sum.total) +
+          ', since the younger one\'s fees then fall due later and inflate for longer.'
+        : 'Every spacing from one to six years was tested and none takes more than ' +
+          pct(Math.max(0, pk.total - best.peak.total) / pk.total, 0) + ' off the worst year. With a ' + cg +
+          '-year course, the streams collide somewhere whatever you do. The lever is the fund, not the calendar.',
+      amt: 'You cannot change their ages anyway — the point is that starting earlier and holding more before the peak is the only control you actually have.'
+    });
+  }
+
+  if (sum.requiredSip == null) {
+    out.push({ sev: 1, ico: '↗', tone: '--crit',
+      nm: 'No monthly amount closes this on its own',
+      nt: 'Even a very large SIP cannot fund the stream at this return and horizon. The lever has to be the target — a different institution, a domestic undergraduate course, or borrowing against the peak.',
+      amt: '' });
+  } else if (sum.requiredSip > s.sipMonthly) {
+    out.push({
+      sev: 1, ico: '₹', tone: '--crit',
+      nm: 'Put away ' + fmtShort(sum.requiredSip) + ' a month, not ' + fmtShort(s.sipMonthly),
+      nt: 'Rising ' + s.sipStep + '% a year at a ' + pct(p.fund.ret, 1) + ' return, that funds every year without touching anything else. You are ' +
+          fmtShort(sum.requiredSip - s.sipMonthly) + ' a month short of it.',
+      amt: sum.fund.dry ? 'As it stands the fund empties in <b>' + sum.fund.dry.year + '</b>.' : ''
+    });
+  } else {
+    out.push({ sev: 3, ico: '✓', tone: '--s3', nm: 'The fund covers it',
+      nt: fmtShort(s.sipMonthly) + ' a month is above the ' + fmtShort(sum.requiredSip) + ' this needs, and the fund never runs dry.',
+      amt: 'Ends with ' + fmtShort(sum.fund.end) + ' spare.' });
+  }
+
+  var abroadKids = state.children.filter(function (c) { return c.abroad; });
+  if (abroadKids.length) {
+    var comb = (1 + p.abroad.infl) * (1 + p.abroad.fx) - 1;
+    out.push({
+      sev: 2, ico: '✈', tone: '--s3',
+      nm: abroadKids.length + (abroadKids.length > 1 ? ' children' : ' child') + ' studying abroad drives most of this',
+      nt: 'Fees rising ' + pct(p.abroad.infl, 1) + ' abroad and a rupee sliding ' + pct(p.abroad.fx, 1) +
+          ' compound to ' + pct(comb, 1) + ' a year in rupee terms. Over a long horizon the currency does as much damage as the fees.',
+      amt: 'A ' + fmtShort(p.abroad.fee) + ' year today is ' +
+           fmtShort(p.abroad.fee * Math.pow(1 + comb, Math.max(0, 18 - Math.min.apply(null, abroadKids.map(function (c) { return c.age; }))))) +
+           ' by the time the first of them starts.'
+    });
+  }
+
+  if (sum.loan) {
+    var peakWith = sum.loan.rows.reduce(function (a, r) { return r.total > a ? r.total : a; }, 0);
+    out.push({
+      sev: 2, ico: '⌗', tone: '--crit',
+      nm: 'Borrowing flattens the peak from ' + fmtShort(pk.total) + ' to ' + fmtShort(peakWith),
+      nt: 'Section 80E deducts the entire interest with no ceiling for eight years from the start of repayment — the only education relief that is not capped. Spreading the peak over ' +
+          p.loan.tenure + ' years costs ' + fmtShort(sum.loan.totalInterest) + ' of interest but returns ' +
+          fmtShort(sum.loan.totalRelief) + ' of it through tax.',
+      amt: 'Net cost of borrowing <b>' + fmtShort(sum.loan.totalInterest - sum.loan.totalRelief) + '</b>, against selling investments in the worst possible year.'
+    });
+  } else {
+    out.push({
+      sev: 4, ico: '⌗', tone: '--ink-3',
+      nm: 'An education loan is worth pricing, not dismissing',
+      nt: 'Section 80E deducts the whole interest, uncapped, for eight years. If the peak year would otherwise force you to sell investments — possibly into a bad market — borrowing part of it and repaying from income is often the cheaper mistake.',
+      amt: 'Turn it on above to see the numbers.'
+    });
+  }
+
+  out.push({
+    sev: 5, ico: '◇', tone: '--ink-3',
+    nm: 'What this does not know',
+    nt: 'Scholarships, a child who does not go, a child who goes further, the school that raises fees 15% one year because it can. Fee inflation is the assumption everything here rests on — a point either way moves the total far more than the return does.',
+    amt: ''
+  });
+
+  out.sort(function (a, b) { return a.sev - b.sev; });
+  var sev = ['The peak', 'What to do', 'Worth knowing', 'Worth knowing', 'Worth pricing', 'Beyond the maths'];
+  $('#findings').innerHTML = out.map(function (a) {
+    return '<div class="act"><span class="badge" style="background:var(' + a.tone + ');color:#fff">' + a.ico + '</span>' +
+      '<div class="bd"><div class="nm">' + a.nm + '<span class="prio" style="background:var(' + a.tone + ')">' + (sev[a.sev] || '') + '</span></div>' +
+      '<div class="nt">' + a.nt + '</div>' + (a.amt ? '<div class="amt">' + a.amt + '</div>' : '') + '</div></div>';
+  }).join('');
+
+  $('#planIntro').innerHTML = state.children.length + ' ' + (state.children.length > 1 ? 'children' : 'child') +
+    ', ' + fmtShort(sum.total) + ' in total, peaking at <b>' + fmtShort(sum.peak.total) + '</b> in ' + sum.peak.year + '.';
+  $('#goalsNote').textContent = 'Goals shows this competing with retirement and everything else for the same monthly pool — it needs ' +
+    (sum.requiredSip == null ? 'more than a SIP can give' : fmtShort(sum.requiredSip) + ' a month') + '.';
+}
+
+/* ---------------- recompute ---------------- */
+var tmr = null;
+function recompute() {
+  clearTimeout(tmr);
+  tmr = setTimeout(function () {
+    var s = readUI();
+    applyConditionals(s);
+    if (!state.children.length) { state.children = [{ name: 'Child 1', age: 4, abroad: false }]; buildKids(); }
+    var p = toParams(s);
+    var sum = S.summary(p);
+    LAST = { s: s, p: p, sum: sum };
+    hints(s, p, sum);
+    if ($('#pg-cost').classList.contains('on')) renderCost(s, p, sum);
+    renderPlan(s, p, sum);
+    save();
+    publish(sum);
+  }, 90);
+}
+
+/* ---------------- wiring ---------------- */
+Kit.initShell({
+  tool: 'slate',
+  resetKey: KEY,
+  onChange: function () { recompute(); },
+  onTheme: function () { if (LAST && $('#pg-cost').classList.contains('on')) renderCost(LAST.s, LAST.p, LAST.sum); },
+  onTab: function (t) { if (t === 'cost' && LAST) renderCost(LAST.s, LAST.p, LAST.sum); }
+});
+
+document.addEventListener('input', function (e) { if (e.target.classList.contains('inp') && e.target.id) recompute(); });
+$$('.sw input[type=checkbox][id]').forEach(function (c) { c.addEventListener('change', recompute); });
+$('#addKid').addEventListener('click', function () {
+  var n = state.children.length + 1;
+  state.children.push({ name: 'Child ' + n, age: 2, abroad: false });
+  buildKids(); recompute();
+});
+$('#addTwin').addEventListener('click', function () {
+  var last = state.children[state.children.length - 1];
+  state.children.push({ name: 'Twin ' + String.fromCharCode(65 + state.children.length), age: last ? last.age : 4, abroad: last ? last.abroad : false });
+  buildKids(); recompute(); toast('Added a twin at the same age');
+});
+$('#pullSuite').addEventListener('click', function () { pullFromSuite(false); recompute(); });
+document.addEventListener('click', function (e) {
+  var b = e.target.closest('[data-tbl]'); if (!b) return;
+  var t = $('#' + b.dataset.tbl); t.classList.toggle('on');
+  b.textContent = t.classList.contains('on') ? 'Hide numbers' : 'Show numbers';
+});
+var rt = null;
+window.addEventListener('resize', function () {
+  clearTimeout(rt);
+  rt = setTimeout(function () { if (LAST && $('#pg-cost').classList.contains('on')) renderCost(LAST.s, LAST.p, LAST.sum); }, 180);
+});
+
+/* ---------------- boot ---------------- */
+var had = load();
+renderFromSuite();
+if (!had) pullFromSuite(true);
+buildKids();
+buildStages();
+recompute();
+})();
+</script>
+</body>
+</html>
