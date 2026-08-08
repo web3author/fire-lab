@@ -2,9 +2,9 @@
    Navigations: network-first, with the cached copy of *that page* as the offline
    fallback (index.html as a last resort, so a cold link still lands somewhere).
    Everything else: stale-while-revalidate — instant, self-healing, no manual bumps. */
-const CACHE = 'firelab-v3';
+const CACHE = 'firelab-v4';
 const SHELL = [
-  './', './index.html', './shield.html', './manifest.json',
+  './', './index.html', './shield.html', './roof.html', './manifest.json',
   './lib/kit.css', './lib/kit.js', './lib/chart.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png'
 ];
